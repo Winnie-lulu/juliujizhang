@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小组件选择器预览图（4:2）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="250dp"
+    android:height="110dp"
+    android:viewportWidth="250"
+    android:viewportHeight="110">
+
+    <path
+        android:fillColor="#FDFEFE"
+        android:pathData="M12,0 L238,0 A12,12 0 0 1 250,12 L250,98 A12,12 0 0 1 238,110 L12,110 A12,12 0 0 1 0,98 L0,12 A12,12 0 0 1 12,0 Z" />
+
+    <!-- 水纹标识 -->
+    <path
+        android:pathData="M11,15 Q15,11 19,15 Q23,19 27,15"
+        android:strokeColor="#3E8EA6"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M8,22 Q14,17 19,22 Q24,27 30,22"
+        android:strokeColor="#3E8EA6"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.2" />
+    <path
+        android:pathData="M8,30 Q15,35 30,30"
+        android:strokeColor="#255E71"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+
+    <!-- 右上加号 -->
+    <path
+        android:fillColor="#1E3A44"
+        android:pathData="M225,15 m-13,0 a13,13 0 1 0 26,0 a13,13 0 1 0 -26,0 Z" />
+
+    <!-- 数字占位 -->
+    <path android:fillColor="#1E3A44" android:pathData="M16,48 L16,76 L30,76 L30,48 Z" />
+    <path android:fillColor="#1E3A44" android:pathData="M38,48 L38,76 L52,76 L52,48 Z" />
+    <path android:fillColor="#1E3A44" android:pathData="M60,54 L60,76 L74,76 L74,54 Z" />
+    <path android:fillColor="#1E3A44" android:pathData="M82,60 L82,76 L96,76 L96,60 Z" />
+
+    <!-- 进度 -->
+    <path
+        android:fillColor="#EAF2F5"
+        android:pathData="M16,88 L234,88 A4,4 0 0 1 234,96 L16,96 A4,4 0 0 1 16,88 Z" />
+    <path
+        android:fillColor="#3E8EA6"
+        android:pathData="M16,88 L84,88 A4,4 0 0 1 84,96 L16,96 A4,4 0 0 1 16,88 Z" />
+</vector>

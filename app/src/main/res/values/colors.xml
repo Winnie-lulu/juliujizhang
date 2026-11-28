@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#F6FAFB</color>
+    <color name="water">#3E8EA6</color>
+    <color name="water_soft">#DDEDF2</color>
+    <color name="icon_bg">#DDEDF2</color>
+</resources>
