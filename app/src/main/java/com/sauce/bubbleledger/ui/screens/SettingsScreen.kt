@@ -178,7 +178,7 @@ fun SettingsScreen(
         item {
             PaperCard(padding = 14.dp, color = Ink.PaperDeep, showBorder = false) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(icon = Doodle.Home, tint = Ink.Sky, size = 36.dp, corner = 11.dp)
+                    IconTile(icon = Doodle.Home, tint = Ink.Sky, size = 36.dp, )
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -243,7 +243,7 @@ private fun SettingRow(
             tint = Ink.Secondary,
             background = Ink.PaperDeep,
             size = 36.dp,
-            corner = 11.dp
+            
         )
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {

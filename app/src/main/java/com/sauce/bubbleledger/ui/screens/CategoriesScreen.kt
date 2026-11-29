@@ -51,7 +51,7 @@ import com.sauce.bubbleledger.ui.icons.Doodle
 import com.sauce.bubbleledger.ui.icons.DoodleIcon
 import com.sauce.bubbleledger.ui.icons.PICKABLE_ICONS
 import com.sauce.bubbleledger.ui.icons.iconForCategory
-import com.sauce.bubbleledger.ui.theme.CATEGORY_PALETTE
+import com.sauce.bubbleledger.ui.theme.categoryPalette
 import com.sauce.bubbleledger.ui.theme.Ink
 
 /**
@@ -177,7 +177,7 @@ fun CategoriesScreen(
                             icon = iconForCategory(category.name, category.icon),
                             tint = tint,
                             size = 38.dp,
-                            corner = 12.dp
+                            
                         )
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -310,7 +310,7 @@ private fun CategoryEditor(
         mutableStateOf(initial?.let { iconForCategory(it.name, it.icon).name } ?: Doodle.Food.name)
     }
     var color by remember {
-        mutableStateOf(initial?.color ?: CATEGORY_PALETTE.first().value.toLong())
+        mutableStateOf(initial?.color ?: 0xFFBE6A4AL)
     }
     var budgetText by remember {
         mutableStateOf(
@@ -416,19 +416,19 @@ private fun CategoryEditor(
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CATEGORY_PALETTE.forEach { c ->
-                        val selected = color == c.value.toLong()
+                    categoryPalette().forEach { swatch ->
+                        val selected = color == swatch.value.toLong()
                         Box(
                             modifier = Modifier
                                 .size(30.dp)
                                 .clip(CircleShape)
-                                .background(c)
+                                .background(swatch)
                                 .then(
                                     if (selected) {
                                         Modifier.border(2.5.dp, Ink.Primary, CircleShape)
                                     } else Modifier
                                 )
-                                .clickable { color = c.value.toLong() },
+                                .clickable { color = swatch.value.toLong() },
                             contentAlignment = Alignment.Center
                         ) {
                             if (selected) {

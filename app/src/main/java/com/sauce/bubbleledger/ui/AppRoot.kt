@@ -1,7 +1,10 @@
 ﻿package com.sauce.bubbleledger.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,13 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sauce.bubbleledger.data.FixedMode
 import com.sauce.bubbleledger.data.FixedItem
 import com.sauce.bubbleledger.data.TxKind
 import com.sauce.bubbleledger.ui.icons.Doodle
@@ -52,7 +57,12 @@ import com.sauce.bubbleledger.ui.screens.MineScreen
 import com.sauce.bubbleledger.ui.screens.SavingsEditScreen
 import com.sauce.bubbleledger.ui.screens.SavingsScreen
 import com.sauce.bubbleledger.ui.screens.SettingsScreen
-import com.sauce.bubbleledger.ui.theme.Ink
+import com.sauce.bubbleledger.ui.theme.Craft
+import com.sauce.bubbleledger.ui.theme.HandFont
+import com.sauce.bubbleledger.ui.theme.Space
+import com.sauce.bubbleledger.ui.theme.blockShape
+import com.sauce.bubbleledger.ui.theme.pillShape
+import com.sauce.bubbleledger.ui.theme.sheetShape
 
 private data class TabSpec(val route: Route, val icon: Doodle, val label: String)
 
@@ -60,7 +70,7 @@ private val TABS = listOf(
     TabSpec(Route.Income, Doodle.Wallet, "开源"),
     TabSpec(Route.Expense, Doodle.Chart, "节流"),
     TabSpec(Route.History, Doodle.Calendar, "历史"),
-    TabSpec(Route.Mine, Doodle.Target, "我的")
+    TabSpec(Route.Mine, Doodle.Gear, "我的")
 )
 
 @Composable
@@ -68,6 +78,7 @@ fun AppRoot(vm: LedgerViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val stack by vm.stack.collectAsStateWithLifecycle()
     val route = stack.lastOrNull() ?: Route.Expense
+    val c = Craft.colors
 
     val showTabs = route is Route.Income || route is Route.Expense ||
         route is Route.History || route is Route.Mine
@@ -75,13 +86,11 @@ fun AppRoot(vm: LedgerViewModel) {
     BackHandler(enabled = stack.size > 1) { vm.back() }
 
     var fixedForMetered by remember { mutableStateOf<FixedItem?>(null) }
-    var savingsEditTarget by remember { mutableStateOf<Long?>(null) }
-    var savingsIsNew by remember { mutableStateOf(true) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ink.Paper)
+            .background(c.paper)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         when (val current = route) {
@@ -152,16 +161,8 @@ fun AppRoot(vm: LedgerViewModel) {
 
             is Route.Savings -> SavingsScreen(
                 state = state,
-                onAdd = {
-                    savingsEditTarget = null
-                    savingsIsNew = true
-                    vm.open(Route.SavingsEdit())
-                },
-                onEdit = { id ->
-                    savingsEditTarget = id
-                    savingsIsNew = false
-                    vm.open(Route.SavingsEdit(id))
-                },
+                onAdd = { vm.open(Route.SavingsEdit()) },
+                onEdit = { vm.open(Route.SavingsEdit(it)) },
                 onSetSaved = { s -> vm.setSavingsSaved(s.goal.id, s.savedCents) },
                 onDelete = { vm.deleteSavingsGoal(it) {} },
                 onBack = { vm.back() }
@@ -206,7 +207,6 @@ fun AppRoot(vm: LedgerViewModel) {
             )
         }
 
-        // 按量缴费登记
         fixedForMetered?.let { item ->
             MeteredPayScreen(
                 vm = vm,
@@ -217,7 +217,7 @@ fun AppRoot(vm: LedgerViewModel) {
         }
 
         if (showTabs && fixedForMetered == null) {
-            BottomTabs(
+            CraftBottomBar(
                 current = route,
                 onSelect = { vm.switchTab(it) },
                 onAdd = {
@@ -230,57 +230,69 @@ fun AppRoot(vm: LedgerViewModel) {
     }
 }
 
+/**
+ * 底部导航：**不用** Material 的 NavigationBar。
+ *
+ * 换成一条「手写标签式」的栏：选中项是墨色实心药丸里嵌图标 + 标签，
+ * 未选中只留图标，中间是凸起的记账按钮。
+ * 这样避开了 NavigationBar 的默认选中胶囊，那是最强的「原生模板感」信号。
+ */
 @Composable
-private fun BottomTabs(
+private fun CraftBottomBar(
     current: Route,
     onSelect: (Route) -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = Craft.colors
     val left = TABS.take(2)
     val right = TABS.drop(2)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)
+            .padding(start = Space.md, end = Space.md, top = Space.xs, bottom = Space.sm)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(
-                    elevation = 12.dp,
-                    shape = RoundedCornerShape(26.dp),
-                    ambientColor = Color(0x142E2A2B),
-                    spotColor = Color(0x142E2A2B)
+                    elevation = 14.dp,
+                    shape = pillShape(),
+                    ambientColor = c.shadowTint.copy(alpha = 0.22f),
+                    spotColor = c.shadowTint.copy(alpha = 0.26f)
                 )
-                .clip(RoundedCornerShape(26.dp))
-                .background(Ink.Card)
-                .padding(horizontal = 5.dp, vertical = 6.dp),
+                .clip(pillShape())
+                .background(c.card)
+                .padding(horizontal = 5.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             left.forEach { TabItem(it, current, onSelect, Modifier.weight(1f)) }
-            Spacer(Modifier.weight(0.8f))
+            Spacer(Modifier.weight(0.9f))
             right.forEach { TabItem(it, current, onSelect, Modifier.weight(1f)) }
         }
 
+        // 中间：凸起圆钮，墨色
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = (-12).dp)
-                .size(52.dp)
+                .offset(y = (-13).dp)
+                .size(50.dp)
                 .shadow(
-                    elevation = 10.dp,
+                    elevation = 12.dp,
                     shape = CircleShape,
-                    ambientColor = Color(0x332E2A2B),
-                    spotColor = Color(0x332E2A2B)
+                    ambientColor = c.rustDeep.copy(alpha = 0.4f),
+                    spotColor = c.rustDeep.copy(alpha = 0.4f)
                 )
                 .clip(CircleShape)
-                .background(Ink.Primary)
+                .background(
+                    Brush.verticalGradient(listOf(c.ink, c.ink.copy(alpha = 0.88f)))
+                )
+                .border(2.dp, c.paper, CircleShape)
                 .clickable(onClick = onAdd),
             contentAlignment = Alignment.Center
         ) {
-            DoodleIcon(Doodle.Plus, size = 23.dp, color = Color.White)
+            DoodleIcon(Doodle.Plus, size = 21.dp, color = c.paper)
         }
     }
 }
@@ -292,27 +304,44 @@ private fun TabItem(
     onSelect: (Route) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = Craft.colors
     val selected = current::class == spec.route::class
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.92f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        label = "tabScale"
+    )
+
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .padding(horizontal = 1.dp)
+            .clip(pillShape())
+            .then(
+                if (selected) Modifier.background(c.ink) else Modifier
+            )
             .clickable { onSelect(spec.route) }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.scale(scale)
+        ) {
             DoodleIcon(
                 icon = spec.icon,
-                size = 18.dp,
-                color = if (selected) Ink.Primary else Ink.Tertiary
+                size = 16.dp,
+                color = if (selected) c.paper else c.inkFaint
             )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = spec.label,
-                color = if (selected) Ink.Primary else Ink.Tertiary,
-                fontSize = 9.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            )
+            if (selected) {
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = spec.label,
+                    color = c.paper,
+                    fontFamily = HandFont,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
         }
     }
 }

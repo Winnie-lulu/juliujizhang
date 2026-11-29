@@ -173,7 +173,7 @@ fun IncomeScreen(
                             icon = Doodle.Wallet,
                             tint = Ink.Sage,
                             size = 38.dp,
-                            corner = 12.dp
+                            
                         )
                         Spacer(Modifier.width(11.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -259,7 +259,7 @@ private fun IncomeRow(item: CategorySpend) {
             icon = iconForCategory(item.category.name, item.category.icon),
             tint = tint,
             size = 34.dp,
-            corner = 10.dp
+            
         )
         Spacer(Modifier.width(9.dp))
         Column(modifier = Modifier.weight(1f)) {

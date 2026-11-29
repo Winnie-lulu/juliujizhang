@@ -115,7 +115,7 @@ fun FixedScreen(
                             icon = Doodle.Repeat,
                             tint = Ink.Lilac,
                             size = 46.dp,
-                            corner = 15.dp
+                            
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(

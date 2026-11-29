@@ -1,157 +1,328 @@
 ﻿package com.sauce.bubbleledger.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sauce.bubbleledger.R
 
 /**
- * 「聚流记账」—— 水元素配色。
+ * 「温暖手作感」设计系统。
  *
- * 取意：多条细流汇成一处。所以主色是水的青蓝，深色是静水的墨青，
- * 强调色用浅水面的月白与一点暖金（阳光落在水面上）。
- * 低饱和、冷底、留白多，避免花哨。
+ * 三个反「AI 默认脸」的核心决策：
+ *
+ * 1. **字体分两套**：标题与大额数字用霞鹜文楷（手写楷体，SIL OFL），
+ *    正文用系统 sans。楷体的笔锋是这套 UI 的性格来源。
+ * 2. **圆角分三档语言**，不是所有容器一个圆角：
+ *    - 药丸（Pill）：标签、按钮、小徽章
+ *    - 纸片（Sheet）：卡片、面板 —— 只用左上和右下大圆角，其余小圆角，像手撕的纸
+ *    - 圆角块（Block）：图标底、输入框
+ * 3. **暖纸底色 + 亚麻纹理**，不是纯白或冷灰平面。
  */
-object Ink {
-    // 底色：带一点青的纸白，而不是暖米色
-    val Paper = Color(0xFFF6FAFB)       // 水面薄雾
-    val PaperDeep = Color(0xFFEAF2F5)   // 稍深一档
-    val Card = Color(0xFFFDFEFE)        // 近白
-    val Line = Color(0xFFDFEAEE)        // 分界
 
-    // 文字：深水色，不用纯黑
-    val Primary = Color(0xFF1E3A44)     // 静水深青
-    val Secondary = Color(0xFF5D7C87)   // 中景水色
-    val Tertiary = Color(0xFF96AFB8)    // 远处水色
+// ---------- 字体 ----------
 
-    // 主色：流水青
-    val Water = Color(0xFF3E8EA6)       // 主流
-    val WaterSoft = Color(0xFFDDEDF2)
-    val WaterDeep = Color(0xFF255E71)
+/** 标题/数字：霞鹜文楷（子集化后 362KB） */
+val HandFont = FontFamily(
+    Font(R.font.wenkai_regular, FontWeight.Normal),
+    Font(R.font.wenkai_medium, FontWeight.Medium)
+)
 
-    // 辅色
-    val Deep = Color(0xFF33697C)        // 深流
-    val DeepSoft = Color(0xFFD9E8EC)
-    val Mist = Color(0xFF7FA9B8)        // 雾
-    val MistSoft = Color(0xFFE6F0F3)
-    val Sand = Color(0xFFC9A87C)        // 沙岸（暖一点的对照色）
-    val SandSoft = Color(0xFFF4ECE0)
+/** 正文：系统 sans（中文渲染最稳，零体积） */
+val TextFont = FontFamily.SansSerif
 
-    // 语义色
-    const val AlertHex = 0xFFC4614A
-    val Alert = Color(AlertHex)
-    val AlertSoft = Color(0xFFF7E3DE)
-    val Good = Color(0xFF3F8A78)
-    val GoodSoft = Color(0xFFDDEEE9)
+// ---------- 配色：暖纸 · 赭石 · 橄榄 ----------
 
-    // 兼容旧命名（避免大面积改动）
-    val Green2 = Good
-    val GoodDeep = Color(0xFF2D6A5C)
-    val Coral = Water
-    val CoralSoft = WaterSoft
-    val Sage = Good
-    val SageSoft = GoodSoft
-    val Lilac = Deep
-    val LilacSoft = DeepSoft
-    val Butter = Sand
-    val ButterSoft = SandSoft
-    val Blush = Sand
-    val BlushSoft = SandSoft
-    val Sky = Mist
-    val SkySoft = MistSoft
-    val Wheat = Water
-    val WheatSoft = WaterSoft
-    val WheatDeep = WaterDeep
-    val Clay = Sand
-    val ClaySoft = SandSoft
-    val Leaf = Good
-    val LeafSoft = GoodSoft
-    val LeafDeep = GoodDeep
-    val Plum = Deep
-    val PlumSoft = DeepSoft
-}
+@Immutable
+data class CraftColors(
+    // 底
+    val paper: Color,
+    val paperDeep: Color,
+    val card: Color,
+    val cardRaised: Color,
+    val line: Color,
+    val lineSoft: Color,
+    // 字
+    val ink: Color,
+    val inkSoft: Color,
+    val inkFaint: Color,
+    // 强调（稀缺使用）
+    val rust: Color,
+    val rustDeep: Color,
+    val rustSoft: Color,
+    val olive: Color,
+    val oliveDeep: Color,
+    val oliveSoft: Color,
+    val mustard: Color,
+    val mustardSoft: Color,
+    val slate: Color,
+    val slateSoft: Color,
+    val plum: Color,
+    val plumSoft: Color,
+    // 语义
+    val danger: Color,
+    val dangerSoft: Color,
+    val success: Color,
+    val successSoft: Color,
+    // 氛围
+    val glowTop: Color,
+    val glowBottom: Color,
+    val shadowTint: Color,
+)
+
+val LightCraft = CraftColors(
+    paper = Color(0xFFF7F3EA),
+    paperDeep = Color(0xFFEFE8DA),
+    card = Color(0xFFFFFCF5),
+    cardRaised = Color(0xFFFFFEFA),
+    line = Color(0xFFE4DBCA),
+    lineSoft = Color(0xFFF0E9DC),
+
+    ink = Color(0xFF33302A),
+    inkSoft = Color(0xFF6B655A),
+    inkFaint = Color(0xFF9C9486),
+
+    rust = Color(0xFFBE6A4A),
+    rustDeep = Color(0xFF9A4F33),
+    rustSoft = Color(0xFFF6E5DC),
+    olive = Color(0xFF6F8A5C),
+    oliveDeep = Color(0xFF4F6840),
+    oliveSoft = Color(0xFFEAF0E0),
+    mustard = Color(0xFFD3A24E),
+    mustardSoft = Color(0xFFF8EFD9),
+    slate = Color(0xFF6D8493),
+    slateSoft = Color(0xFFE6EDF1),
+    plum = Color(0xFF8E7284),
+    plumSoft = Color(0xFFF0E8ED),
+
+    danger = Color(0xFFB8503A),
+    dangerSoft = Color(0xFFF7E3DD),
+    success = Color(0xFF5E7A4C),
+    successSoft = Color(0xFFE8EFE0),
+
+    glowTop = Color(0xFFFDF9F0),
+    glowBottom = Color(0xFFF2EADA),
+    shadowTint = Color(0xFF8A7A5E),
+)
+
+val DarkCraft = CraftColors(
+    paper = Color(0xFF1A1815),
+    paperDeep = Color(0xFF141210),
+    card = Color(0xFF232019),
+    cardRaised = Color(0xFF2B2720),
+    line = Color(0xFF3A352B),
+    lineSoft = Color(0xFF2A2620),
+
+    ink = Color(0xFFF2EDE2),
+    inkSoft = Color(0xFFB8B0A0),
+    inkFaint = Color(0xFF83796A),
+
+    rust = Color(0xFFE08D68),
+    rustDeep = Color(0xFFC4704C),
+    rustSoft = Color(0xFF3A2419),
+    olive = Color(0xFF9DB47F),
+    oliveDeep = Color(0xFF7E9663),
+    oliveSoft = Color(0xFF24301C),
+    mustard = Color(0xFFE5BB72),
+    mustardSoft = Color(0xFF352B18),
+    slate = Color(0xFF93AAB8),
+    slateSoft = Color(0xFF1E282E),
+    plum = Color(0xFFB395A7),
+    plumSoft = Color(0xFF2C2228),
+
+    danger = Color(0xFFE0795E),
+    dangerSoft = Color(0xFF3A1F18),
+    success = Color(0xFF9DB47F),
+    successSoft = Color(0xFF24301C),
+
+    glowTop = Color(0xFF221F1A),
+    glowBottom = Color(0xFF17150F),
+    shadowTint = Color(0xFF000000),
+)
+
+val LocalCraft = staticCompositionLocalOf { LightCraft }
 
 /** 分类可选配色。 */
-val CATEGORY_PALETTE = listOf(
-    Ink.Water, Ink.Good, Ink.Sand, Ink.Mist, Ink.Deep, Ink.WaterDeep
-)
-
-fun softOf(color: Long): Color = when (Color(color)) {
-    Ink.Water -> Ink.WaterSoft
-    Ink.Good -> Ink.GoodSoft
-    Ink.Sand -> Ink.SandSoft
-    Ink.Mist -> Ink.MistSoft
-    Ink.Deep -> Ink.DeepSoft
-    Ink.WaterDeep -> Ink.WaterSoft
-    else -> Color(color).copy(alpha = 0.14f)
+@Composable
+fun craftPalette(): List<Color> = with(LocalCraft.current) {
+    listOf(rust, olive, mustard, slate, plum)
 }
 
-val BubbleShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+@Composable
+fun softOf(color: Color): Color = with(LocalCraft.current) {
+    when (color) {
+        rust -> rustSoft
+        olive -> oliveSoft
+        mustard -> mustardSoft
+        slate -> slateSoft
+        plum -> plumSoft
+        else -> color.copy(alpha = 0.14f)
+    }
+}
+
+// ---------- 形状：三档语言 ----------
+
+/**
+ * 纸片形：左上、右下大圆角，其余小 —— 像撕下来的一张纸。
+ * 这是本 App 的标志性形状语言。
+ */
+fun sheetShape(corner: Int = 22, tight: Int = 6) = RoundedCornerShape(
+    topStart = corner.dp,
+    topEnd = tight.dp,
+    bottomEnd = corner.dp,
+    bottomStart = tight.dp
 )
 
-private val BubbleTypography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.1.sp
+/** 反向纸片（右上、左下大圆角），用于交替节奏。 */
+fun sheetShapeAlt(corner: Int = 22, tight: Int = 6) = RoundedCornerShape(
+    topStart = tight.dp,
+    topEnd = corner.dp,
+    bottomEnd = tight.dp,
+    bottomStart = corner.dp
+)
+
+fun pillShape() = RoundedCornerShape(percent = 50)
+
+fun blockShape(radius: Int = 12) = RoundedCornerShape(radius.dp)
+
+// Material 3 的 Shapes，仍然给系统组件一套一致的值
+val CraftShapes = androidx.compose.material3.Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
+)
+
+// ---------- 排版：强层级 ----------
+
+private val tightHeight = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None
+)
+
+val CraftTypography = Typography(
+    // 大额数字 / 页面主标题 —— 楷体，字距收紧
+    displayLarge = TextStyle(
+        fontFamily = HandFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 44.sp,
+        lineHeight = 50.sp,
+        letterSpacing = (-1.2).sp,
+        fontFeatureSettings = "tnum",
+        lineHeightStyle = tightHeight
     ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+    displayMedium = TextStyle(
+        fontFamily = HandFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.9).sp,
+        fontFeatureSettings = "tnum",
+        lineHeightStyle = tightHeight
+    ),
+    displaySmall = TextStyle(
+        fontFamily = HandFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 27.sp,
+        lineHeight = 33.sp,
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    // 区块标题 —— 楷体
+    headlineMedium = TextStyle(
+        fontFamily = HandFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.2).sp
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = HandFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 17.sp,
+        lineHeight = 23.sp
+    ),
+    // 正文 —— 系统 sans
+    titleMedium = TextStyle(
+        fontFamily = TextFont,
+        fontWeight = FontWeight.Bold,
+        fontSize = 15.sp,
+        lineHeight = 21.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = TextFont,
+        fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 19.sp
     ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+    bodyLarge = TextStyle(
+        fontFamily = TextFont,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 21.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = TextFont,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.5f.sp,
+        lineHeight = 19.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = TextFont,
+        fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.2.sp
+        lineHeight = 16.sp
+    ),
+    // 眉标（全大写 + 宽字距）
+    labelLarge = TextStyle(
+        fontFamily = TextFont,
+        fontWeight = FontWeight.Bold,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 1.4.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = TextFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 10.sp,
+        lineHeight = 13.sp,
+        letterSpacing = 0.6.sp
+    ),
+    labelSmall = TextStyle(
+        fontFamily = TextFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 9.sp,
+        lineHeight = 12.sp,
+        letterSpacing = 0.4.sp
     )
 )
 
-@Composable
-fun WaterTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Ink.Primary,
-            onPrimary = Color.White,
-            primaryContainer = Ink.WaterSoft,
-            onPrimaryContainer = Ink.Primary,
-            secondary = Ink.Water,
-            onSecondary = Color.White,
-            background = Ink.Paper,
-            onBackground = Ink.Primary,
-            surface = Ink.Card,
-            onSurface = Ink.Primary,
-            surfaceVariant = Ink.PaperDeep,
-            onSurfaceVariant = Ink.Secondary,
-            outline = Ink.Line,
-            outlineVariant = Ink.Line,
-            error = Ink.Alert
-        ),
-        shapes = BubbleShapes,
-        typography = BubbleTypography,
-        content = content
-    )
+/** 金额专用：楷体 + 表格数字，保证数字等宽不跳动。 */
+val MoneyStyle = TextStyle(
+    fontFamily = HandFont,
+    fontWeight = FontWeight.Medium,
+    fontFeatureSettings = "tnum",
+    letterSpacing = (-0.6).sp
+)
+
+// ---------- 间距 ----------
+
+object Space {
+    val xxs = 4.dp
+    val xs = 8.dp
+    val sm = 12.dp
+    val md = 16.dp
+    val lg = 24.dp
+    val xl = 32.dp
+    val xxl = 48.dp
 }
-
-/** 兼容旧调用。 */
-@Composable
-fun WheatTheme(content: @Composable () -> Unit) = WaterTheme(content)
-
-@Composable
-fun BubbleTheme(content: @Composable () -> Unit) = WaterTheme(content)

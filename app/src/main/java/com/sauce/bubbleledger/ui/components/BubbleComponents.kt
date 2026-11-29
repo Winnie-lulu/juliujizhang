@@ -1,7 +1,7 @@
 package com.sauce.bubbleledger.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +27,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -37,67 +40,124 @@ import androidx.compose.ui.unit.sp
 import com.sauce.bubbleledger.data.Money
 import com.sauce.bubbleledger.ui.icons.Doodle
 import com.sauce.bubbleledger.ui.icons.DoodleIcon
-import com.sauce.bubbleledger.ui.theme.Ink
+import com.sauce.bubbleledger.ui.theme.Craft
+import com.sauce.bubbleledger.ui.theme.HandFont
+import com.sauce.bubbleledger.ui.theme.MoneyStyle
+import com.sauce.bubbleledger.ui.theme.Space
+import com.sauce.bubbleledger.ui.theme.blockShape
+import com.sauce.bubbleledger.ui.theme.pillShape
+import com.sauce.bubbleledger.ui.theme.sheetShape
 
-/** 白卡片：没有阴影，只靠 1px 细边和圆角分层，更接近手账质感。 */
+/**
+ * 纸片卡片：左上 + 右下大圆角，其余小圆角 —— 像手撕下来的一张纸。
+ * 这是全 App 的标志性形状，替代 Material 的均匀圆角卡片。
+ */
 @Composable
-fun PaperCard(
+fun SheetCard(
     modifier: Modifier = Modifier,
-    color: Color = Ink.Card,
+    alt: Boolean = false,
+    color: Color = Craft.colors.card,
     corner: Dp = 22.dp,
-    padding: Dp = 16.dp,
-    showBorder: Boolean = true,
+    tight: Dp = 6.dp,
+    elevated: Boolean = false,
+    padding: Dp = Space.md,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val c = Craft.colors
+    val shape = if (alt) {
+        RoundedCornerShape(topStart = tight, topEnd = corner, bottomEnd = tight, bottomStart = corner)
+    } else {
+        RoundedCornerShape(topStart = corner, topEnd = tight, bottomEnd = corner, bottomStart = tight)
+    }
+
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(corner))
+            .then(
+                if (elevated) {
+                    Modifier.shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = c.shadowTint.copy(alpha = 0.16f),
+                        spotColor = c.shadowTint.copy(alpha = 0.20f)
+                    )
+                } else Modifier
+            )
+            .clip(shape)
             .background(color)
             .then(
-                if (showBorder) Modifier.border(1.dp, Ink.Line, RoundedCornerShape(corner))
-                else Modifier
+                if (elevated) Modifier
+                else Modifier.border(1.dp, c.line.copy(alpha = 0.85f), shape)
             )
             .padding(padding),
         content = content
     )
 }
 
+/** 眉标：小号、宽字距、全大写的标签。用于每块内容的顶部。 */
 @Composable
-fun SectionTitle(
+fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = Craft.colors.inkFaint) {
+    Text(
+        text = text,
+        modifier = modifier,
+        color = color,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.6.sp
+    )
+}
+
+/** 区块标题：左侧一道短竖线 + 楷体标题。 */
+@Composable
+fun SectionHeading(
     title: String,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null
 ) {
+    val c = Craft.colors
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .size(width = 3.dp, height = 15.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(c.rust)
+        )
+        Spacer(Modifier.width(9.dp))
         Text(
             text = title,
-            color = Ink.Primary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold
+            color = c.ink,
+            fontFamily = HandFont,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium
         )
         Spacer(Modifier.weight(1f))
         trailing?.invoke()
     }
 }
 
-/** 圆角进度条。danger 时变红。 */
+/**
+ * 手作感进度条：轨道是细线，填充带一点毛边感（两端圆、内部有渐变）。
+ */
 @Composable
-fun ProgressBar(
+fun CraftBar(
     fraction: Float,
     modifier: Modifier = Modifier,
-    height: Dp = 8.dp,
-    trackColor: Color = Ink.PaperDeep,
-    fillColor: Color = Ink.Coral,
+    height: Dp = 6.dp,
+    trackColor: Color = Craft.colors.lineSoft,
+    fillColor: Color = Craft.colors.rust,
     danger: Boolean = false
 ) {
+    val c = Craft.colors
     val animated by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(500),
-        label = "progress"
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 380f),
+        label = "bar"
     )
+    val actual = if (danger) c.danger else fillColor
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -105,68 +165,331 @@ fun ProgressBar(
             .clip(CircleShape)
             .background(trackColor)
     ) {
-        if (animated > 0.001f) {
+        if (animated > 0.004f) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(animated)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(if (danger) Ink.Alert else fillColor)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(actual.copy(alpha = 0.75f), actual)
+                        )
+                    )
             )
         }
     }
 }
 
-/** 方底圆角图标容器，比圆形更利落。 */
+/**
+ * 图标徽标：方底小圆角 + 图标。
+ * 不用「圆形底 + 图标」那种标配做法，改成不对称圆角的小纸片。
+ */
 @Composable
 fun IconTile(
     icon: Doodle,
     tint: Color,
-    background: Color = Color.Transparent,
-    size: Dp = 42.dp,
-    corner: Dp = 13.dp,
-    modifier: Modifier = Modifier
+    size: Dp = 38.dp,
+    modifier: Modifier = Modifier,
+    background: Color? = null
 ) {
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(corner))
-            .background(if (background == Color.Transparent) tint.copy(alpha = 0.12f) else background),
+            .clip(
+                RoundedCornerShape(
+                    topStart = (size.value * 0.42f).dp,
+                    topEnd = (size.value * 0.14f).dp,
+                    bottomEnd = (size.value * 0.42f).dp,
+                    bottomStart = (size.value * 0.14f).dp
+                )
+            )
+            .background(background ?: tint.copy(alpha = 0.13f)),
         contentAlignment = Alignment.Center
     ) {
-        DoodleIcon(icon = icon, size = size * 0.52f, color = tint)
+        DoodleIcon(icon = icon, size = size * 0.5f, color = tint)
     }
 }
 
+/** 大额金额：楷体 + 表格数字，¥ 号缩小并与数字底对齐。 */
 @Composable
 fun MoneyText(
     cents: Long,
     modifier: Modifier = Modifier,
-    fontSize: Int = 24,
-    color: Color = Ink.Primary,
-    weight: FontWeight = FontWeight.Bold
+    fontSize: Int = 28,
+    color: Color = Craft.colors.ink,
+    showSign: Boolean = false
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
         Text(
-            text = "¥",
-            color = color.copy(alpha = 0.7f),
-            fontSize = (fontSize * 0.52f).sp,
-            fontWeight = weight,
-            modifier = Modifier.padding(bottom = (fontSize * 0.12f).dp)
+            text = if (cents < 0 && !showSign) "" else "¥",
+            color = color.copy(alpha = 0.55f),
+            fontFamily = HandFont,
+            fontSize = (fontSize * 0.5f).sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(bottom = (fontSize * 0.1f).dp)
         )
         Spacer(Modifier.width(2.dp))
         Text(
             text = Money.plain(kotlin.math.abs(cents)),
             color = color,
-            fontSize = fontSize.sp,
-            fontWeight = weight,
-            letterSpacing = (-0.6).sp,
+            style = MoneyStyle.copy(fontSize = fontSize.sp),
             maxLines = 1
         )
     }
 }
 
-/** 主按钮：墨色实心，比粉渐变克制。 */
+/** 主按钮：墨色实心 + 药丸形。 */
+@Composable
+fun CraftButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: Doodle? = null
+) {
+    val c = Craft.colors
+    Box(
+        modifier = modifier
+            .height(52.dp)
+            .clip(pillShape())
+            .background(if (enabled) c.ink else c.line)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                DoodleIcon(icon, size = 16.dp, color = if (enabled) c.paper else c.inkFaint)
+                Spacer(Modifier.width(7.dp))
+            }
+            Text(
+                text = text,
+                color = if (enabled) c.paper else c.inkFaint,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp
+            )
+        }
+    }
+}
+
+/** 细描边药丸按钮。 */
+@Composable
+fun GhostPill(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: Doodle? = null,
+    tint: Color = Craft.colors.inkSoft
+) {
+    val c = Craft.colors
+    Row(
+        modifier = modifier
+            .clip(pillShape())
+            .border(1.dp, c.line, pillShape())
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            DoodleIcon(icon, size = 12.dp, color = tint)
+            Spacer(Modifier.width(4.dp))
+        }
+        Text(text = text, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** 实心药丸（选中态）。 */
+@Composable
+fun SolidPill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = Craft.colors
+    Box(
+        modifier = modifier
+            .clip(pillShape())
+            .background(if (selected) c.ink else Color.Transparent)
+            .then(if (selected) Modifier else Modifier.border(1.dp, c.line, pillShape()))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (selected) c.paper else c.inkSoft,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+
+/** 空状态：图标 + 楷体标题 + 说明 + 可选操作。 */
+@Composable
+fun EmptyBlock(
+    icon: Doodle,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null
+) {
+    val c = Craft.colors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.xs)
+    ) {
+        DoodleIcon(icon = icon, size = 30.dp, color = c.inkFaint)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = title,
+            color = c.ink,
+            fontFamily = HandFont,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Text(
+            text = subtitle,
+            color = c.inkFaint,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 17.sp
+        )
+        if (action != null) {
+            Spacer(Modifier.height(4.dp))
+            action()
+        }
+    }
+}
+
+/** 顶栏：圆形返回按钮 + 楷体标题 + 可选副标题。 */
+@Composable
+fun CraftTopBar(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    val c = Craft.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.md, vertical = Space.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .border(1.dp, c.line, CircleShape)
+                .background(c.card)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center
+        ) {
+            DoodleIcon(Doodle.Back, size = 16.dp, color = c.ink)
+        }
+        Spacer(Modifier.width(Space.sm))
+        Column {
+            Text(
+                text = title,
+                color = c.ink,
+                fontFamily = HandFont,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Medium
+            )
+            if (subtitle != null) {
+                Text(text = subtitle, color = c.inkFaint, fontSize = 10.sp)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        trailing?.invoke()
+    }
+}
+
+@Composable
+fun CraftDialog(
+    title: String,
+    message: String,
+    confirmText: String = "确定",
+    dismissText: String = "再想想",
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = Craft.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.card,
+        shape = sheetShape(),
+        title = {
+            Text(
+                text = title,
+                color = c.ink,
+                fontFamily = HandFont,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium
+            )
+        },
+        text = {
+            Text(text = message, color = c.inkSoft, fontSize = 13.sp, lineHeight = 20.sp)
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(text = confirmText, color = c.danger, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = dismissText, color = c.inkFaint)
+            }
+        }
+    )
+}
+
+/** 一条细分隔线，缩进对齐图标右侧。 */
+@Composable
+fun SoftDivider(modifier: Modifier = Modifier, startIndent: Dp = 0.dp) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(start = startIndent)
+            .height(1.dp)
+            .background(Craft.colors.lineSoft)
+    )
+}
+
+// 兼容旧名
+@Composable
+fun PaperCard(
+    modifier: Modifier = Modifier,
+    color: Color = Craft.colors.card,
+    corner: Dp = 22.dp,
+    padding: Dp = Space.md,
+    showBorder: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) = SheetCard(modifier, color = color, corner = corner, padding = padding, content = content)
+
+@Composable
+fun SectionTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null
+) = SectionHeading(title, modifier, trailing)
+
+@Composable
+fun ProgressBar(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+    height: Dp = 6.dp,
+    trackColor: Color = Craft.colors.lineSoft,
+    fillColor: Color = Craft.colors.rust,
+    danger: Boolean = false
+) = CraftBar(fraction, modifier, height, trackColor, fillColor, danger)
+
 @Composable
 fun PrimaryButton(
     text: String,
@@ -174,124 +497,7 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: Doodle? = null
-) {
-    Box(
-        modifier = modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (enabled) Ink.Primary else Ink.Line)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                DoodleIcon(icon, size = 17.dp, color = if (enabled) Color.White else Ink.Tertiary)
-                Spacer(Modifier.width(7.dp))
-            }
-            Text(
-                text = text,
-                color = if (enabled) Color.White else Ink.Tertiary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
-            )
-        }
-    }
-}
-
-@Composable
-fun GhostPill(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: Doodle? = null,
-    tint: Color = Ink.Secondary
-) {
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .border(1.dp, Ink.Line, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            DoodleIcon(icon, size = 13.dp, color = tint)
-            Spacer(Modifier.width(4.dp))
-        }
-        Text(text = text, color = tint, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-/** 已选中的实心胶囊。 */
-@Composable
-fun ChipPill(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: Doodle? = null
-) {
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(if (selected) Ink.Primary else Ink.Card)
-            .then(if (selected) Modifier else Modifier.border(1.dp, Ink.Line, CircleShape))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            DoodleIcon(icon, size = 13.dp, color = if (selected) Color.White else Ink.Secondary)
-            Spacer(Modifier.width(5.dp))
-        }
-        Text(
-            text = text,
-            color = if (selected) Color.White else Ink.Secondary,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-        )
-    }
-}
-
-@Composable
-fun EmptyHint(
-    icon: Doodle,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-    action: (@Composable () -> Unit)? = null
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(15.dp))
-                .background(Ink.PaperDeep),
-            contentAlignment = Alignment.Center
-        ) {
-            DoodleIcon(icon, size = 24.dp, color = Ink.Tertiary)
-        }
-        Text(text = title, color = Ink.Primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(
-            text = subtitle,
-            color = Ink.Tertiary,
-            fontSize = 11.sp,
-            textAlign = TextAlign.Center,
-            lineHeight = 16.sp
-        )
-        if (action != null) {
-            Spacer(Modifier.height(2.dp))
-            action()
-        }
-    }
-}
+) = CraftButton(text, onClick, modifier, enabled, icon)
 
 @Composable
 fun TopBar(
@@ -300,35 +506,7 @@ fun TopBar(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     trailing: (@Composable () -> Unit)? = null
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .border(1.dp, Ink.Line, CircleShape)
-                .background(Ink.Card)
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center
-        ) {
-            DoodleIcon(Doodle.Back, size = 17.dp, color = Ink.Primary)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(text = title, color = Ink.Primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            if (subtitle != null) {
-                Text(text = subtitle, color = Ink.Tertiary, fontSize = 10.sp)
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        trailing?.invoke()
-    }
-}
+) = CraftTopBar(title, onBack, modifier, subtitle, trailing)
 
 @Composable
 fun ConfirmDialog(
@@ -338,26 +516,22 @@ fun ConfirmDialog(
     dismissText: String = "再想想",
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Ink.Card,
-        shape = RoundedCornerShape(22.dp),
-        title = {
-            Text(text = title, color = Ink.Primary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        },
-        text = {
-            Text(text = message, color = Ink.Secondary, fontSize = 13.sp, lineHeight = 20.sp)
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(text = confirmText, color = Ink.Alert, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = dismissText, color = Ink.Tertiary)
-            }
-        }
-    )
-}
+) = CraftDialog(title, message, confirmText, dismissText, onConfirm, onDismiss)
+
+@Composable
+fun ChipPill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: Doodle? = null
+) = SolidPill(text, selected, onClick, modifier)
+
+@Composable
+fun EmptyHint(
+    icon: Doodle,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null
+) = EmptyBlock(icon, title, subtitle, modifier, action)

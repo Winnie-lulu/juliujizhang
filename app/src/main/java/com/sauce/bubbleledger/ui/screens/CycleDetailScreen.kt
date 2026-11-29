@@ -341,7 +341,7 @@ private fun BreakdownRow(item: CategorySpend, tint: Color) {
             icon = iconForCategory(item.category.name, item.category.icon),
             tint = c,
             size = 30.dp,
-            corner = 9.dp
+            
         )
         Spacer(Modifier.width(9.dp))
         Column(modifier = Modifier.weight(1f)) {
