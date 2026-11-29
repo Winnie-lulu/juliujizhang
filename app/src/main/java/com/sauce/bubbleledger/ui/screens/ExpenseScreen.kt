@@ -68,7 +68,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
- * 节流页 —— 手作感布局。
+ * 支出页 —— 手作感布局。
  *
  * 层次设计（反「等宽卡片堆叠」）：
  *  1. 顶部是**一块延伸到状态栏下方的暖色背景带**，主数字从带子里溢出来，
@@ -316,7 +316,7 @@ private fun HeroBlock(
                         letterSpacing = 0.4.sp
                     )
                     Text(
-                        text = "节流",
+                        text = "支出",
                         color = c.ink,
                         fontFamily = HandFont,
                         fontSize = 25.sp,

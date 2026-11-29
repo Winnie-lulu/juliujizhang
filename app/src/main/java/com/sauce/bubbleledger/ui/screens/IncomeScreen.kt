@@ -43,7 +43,7 @@ import com.sauce.bubbleledger.ui.theme.Ink
 import java.time.LocalDate
 
 /**
- * 开源页：本周期收入 + 收入分类（工资 / 收入探索）+ 结余。
+ * 收入页：本周期收入 + 收入分类（工资 / 收入探索）+ 结余。
  */
 @Composable
 fun IncomeScreen(
@@ -76,7 +76,7 @@ fun IncomeScreen(
                         FlowMark(size = 26.dp, color = Ink.Water, accent = Ink.WaterDeep)
                         Spacer(Modifier.width(7.dp))
                         Text(
-                            text = "开源",
+                            text = "收入",
                             color = Ink.Primary,
                             fontSize = 26.sp,
                             fontWeight = FontWeight.Bold,

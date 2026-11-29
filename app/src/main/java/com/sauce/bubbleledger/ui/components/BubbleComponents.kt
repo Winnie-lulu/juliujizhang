@@ -1,4 +1,4 @@
-package com.sauce.bubbleledger.ui.components
+﻿package com.sauce.bubbleledger.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -253,18 +253,18 @@ fun CraftButton(
         modifier = modifier
             .height(52.dp)
             .clip(pillShape())
-            .background(if (enabled) c.ink else c.line)
+            .background(if (enabled) c.rust else c.line)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                DoodleIcon(icon, size = 16.dp, color = if (enabled) c.paper else c.inkFaint)
+                DoodleIcon(icon, size = 16.dp, color = if (enabled) Color.White else c.inkFaint)
                 Spacer(Modifier.width(7.dp))
             }
             Text(
                 text = text,
-                color = if (enabled) c.paper else c.inkFaint,
+                color = if (enabled) Color.White else c.inkFaint,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp

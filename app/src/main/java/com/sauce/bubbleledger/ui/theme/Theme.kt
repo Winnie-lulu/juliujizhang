@@ -80,38 +80,41 @@ data class CraftColors(
 )
 
 val LightCraft = CraftColors(
-    paper = Color(0xFFF7F3EA),
-    paperDeep = Color(0xFFEFE8DA),
-    card = Color(0xFFFFFCF5),
-    cardRaised = Color(0xFFFFFEFA),
-    line = Color(0xFFE4DBCA),
-    lineSoft = Color(0xFFF0E9DC),
+    paper = Color(0xFFFAF6EC),
+    paperDeep = Color(0xFFF2EAD8),
+    card = Color(0xFFFFFCF4),
+    cardRaised = Color(0xFFFFFEF9),
+    line = Color(0xFFE8DCC4),
+    lineSoft = Color(0xFFF3ECDB),
 
-    ink = Color(0xFF33302A),
-    inkSoft = Color(0xFF6B655A),
-    inkFaint = Color(0xFF9C9486),
+    ink = Color(0xFF3A332A),
+    inkSoft = Color(0xFF736655),
+    inkFaint = Color(0xFFA3957F),
 
-    rust = Color(0xFFBE6A4A),
-    rustDeep = Color(0xFF9A4F33),
-    rustSoft = Color(0xFFF6E5DC),
-    olive = Color(0xFF6F8A5C),
-    oliveDeep = Color(0xFF4F6840),
-    oliveSoft = Color(0xFFEAF0E0),
-    mustard = Color(0xFFD3A24E),
-    mustardSoft = Color(0xFFF8EFD9),
-    slate = Color(0xFF6D8493),
-    slateSoft = Color(0xFFE6EDF1),
-    plum = Color(0xFF8E7284),
+    // 赭红：暖，用于强调与警示
+    rust = Color(0xFFC2654A),
+    rustDeep = Color(0xFF9A4A31),
+    rustSoft = Color(0xFFF8E5DA),
+    // 麦绿：收成、达成
+    olive = Color(0xFF7A9159),
+    oliveDeep = Color(0xFF566B3C),
+    oliveSoft = Color(0xFFEDF1E0),
+    // 麦穗金：主色，大面积暖黄
+    mustard = Color(0xFFD9A441),
+    mustardSoft = Color(0xFFFBEFCF),
+    slate = Color(0xFF7A8F99),
+    slateSoft = Color(0xFFEDF0F1),
+    plum = Color(0xFF9A7D8B),
     plumSoft = Color(0xFFF0E8ED),
 
     danger = Color(0xFFB8503A),
-    dangerSoft = Color(0xFFF7E3DD),
-    success = Color(0xFF5E7A4C),
-    successSoft = Color(0xFFE8EFE0),
+    dangerSoft = Color(0xFFF9E4DD),
+    success = Color(0xFF628044),
+    successSoft = Color(0xFFEAF0DF),
 
-    glowTop = Color(0xFFFDF9F0),
-    glowBottom = Color(0xFFF2EADA),
-    shadowTint = Color(0xFF8A7A5E),
+    glowTop = Color(0xFFFFF7E3),
+    glowBottom = Color(0xFFF6EDD9),
+    shadowTint = Color(0xFF9A8558),
 )
 
 val DarkCraft = CraftColors(

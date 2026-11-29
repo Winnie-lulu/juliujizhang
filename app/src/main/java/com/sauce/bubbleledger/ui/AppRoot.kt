@@ -67,8 +67,8 @@ import com.sauce.bubbleledger.ui.theme.sheetShape
 private data class TabSpec(val route: Route, val icon: Doodle, val label: String)
 
 private val TABS = listOf(
-    TabSpec(Route.Income, Doodle.Wallet, "开源"),
-    TabSpec(Route.Expense, Doodle.Chart, "节流"),
+    TabSpec(Route.Income, Doodle.Wallet, "收入"),
+    TabSpec(Route.Expense, Doodle.Chart, "支出"),
     TabSpec(Route.History, Doodle.Calendar, "历史"),
     TabSpec(Route.Mine, Doodle.Gear, "我的")
 )
@@ -272,7 +272,7 @@ private fun CraftBottomBar(
             right.forEach { TabItem(it, current, onSelect, Modifier.weight(1f)) }
         }
 
-        // 中间：凸起圆钮，墨色
+        // 中间：凸起圆钮，麦穗金渐变（不用墨黑）
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -281,18 +281,20 @@ private fun CraftBottomBar(
                 .shadow(
                     elevation = 12.dp,
                     shape = CircleShape,
-                    ambientColor = c.rustDeep.copy(alpha = 0.4f),
-                    spotColor = c.rustDeep.copy(alpha = 0.4f)
+                    ambientColor = c.rustDeep.copy(alpha = 0.35f),
+                    spotColor = c.rustDeep.copy(alpha = 0.35f)
                 )
                 .clip(CircleShape)
                 .background(
-                    Brush.verticalGradient(listOf(c.ink, c.ink.copy(alpha = 0.88f)))
+                    Brush.verticalGradient(
+                        listOf(c.mustard, c.rust.copy(alpha = 0.92f))
+                    )
                 )
-                .border(2.dp, c.paper, CircleShape)
+                .border(2.5.dp, c.paper, CircleShape)
                 .clickable(onClick = onAdd),
             contentAlignment = Alignment.Center
         ) {
-            DoodleIcon(Doodle.Plus, size = 21.dp, color = c.paper)
+            DoodleIcon(Doodle.Plus, size = 21.dp, color = Color.White)
         }
     }
 }
@@ -317,7 +319,11 @@ private fun TabItem(
             .padding(horizontal = 1.dp)
             .clip(pillShape())
             .then(
-                if (selected) Modifier.background(c.ink) else Modifier
+                if (selected) Modifier.background(c.mustardSoft) else Modifier
+            )
+            .then(
+                if (selected) Modifier.border(1.dp, c.mustard.copy(alpha = 0.6f), pillShape())
+                else Modifier
             )
             .clickable { onSelect(spec.route) }
             .padding(vertical = 7.dp),
@@ -330,13 +336,13 @@ private fun TabItem(
             DoodleIcon(
                 icon = spec.icon,
                 size = 16.dp,
-                color = if (selected) c.paper else c.inkFaint
+                color = if (selected) c.rustDeep else c.inkFaint
             )
             if (selected) {
                 Spacer(Modifier.width(5.dp))
                 Text(
                     text = spec.label,
-                    color = c.paper,
+                    color = c.rustDeep,
                     fontFamily = HandFont,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium

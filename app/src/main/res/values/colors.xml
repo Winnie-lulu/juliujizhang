@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="paper">#F6FAFB</color>
-    <color name="water">#3E8EA6</color>
-    <color name="water_soft">#DDEDF2</color>
-    <color name="water_deep">#255E71</color>
-    <color name="icon_bg">#DDEDF2</color>
+    <color name="paper">#FAF6EC</color>
+    <color name="water">#D9A441</color>
+    <color name="water_soft">#F8EFD9</color>
+    <color name="water_deep">#9A6B2E</color>
+    <color name="icon_bg">#F8EFD9</color>
 
     <!-- 小组件用色 -->
-    <color name="widget_card">#FDFEFE</color>
-    <color name="widget_track">#EAF2F5</color>
-    <color name="ink_primary">#1E3A44</color>
-    <color name="ink_sub">#5D7C87</color>
-    <color name="ink_faint">#96AFB8</color>
-    <color name="alert">#C4614A</color>
+    <color name="widget_card">#FFFCF5</color>
+    <color name="widget_track">#F0E8D8</color>
+    <color name="ink_primary">#33302A</color>
+    <color name="ink_sub">#6B655A</color>
+    <color name="ink_faint">#9C9486</color>
+    <color name="alert">#B8503A</color>
 </resources>

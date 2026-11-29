@@ -142,7 +142,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(7.dp))
                 Text(
-                    text = "给所有「没单独设置过」的周期兜底；节流页点预算卡片可只改当前周期。",
+                    text = "给所有「没单独设置过」的周期兜底；支出页点预算卡片可只改当前周期。",
                     color = Ink.Tertiary,
                     fontSize = 9.sp,
                     lineHeight = 14.sp
@@ -407,7 +407,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 letterSpacing = (-0.5).sp
             )
             Spacer(Modifier.height(4.dp))
-            Text(text = "开源 · 节流 · 历史 · 我的", color = Ink.Tertiary, fontSize = 11.sp)
+            Text(text = "收入 · 支出 · 历史 · 我的", color = Ink.Tertiary, fontSize = 11.sp)
             Spacer(Modifier.height(16.dp))
             AboutRow("版本", "1.3")
             Spacer(Modifier.height(7.dp))

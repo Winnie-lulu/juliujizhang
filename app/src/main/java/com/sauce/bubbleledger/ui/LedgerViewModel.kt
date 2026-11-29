@@ -32,9 +32,9 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 sealed interface Route {
-    /** 开源：收入 */
+    /** 收入页 */
     data object Income : Route
-    /** 节流：支出 */
+    /** 支出页 */
     data object Expense : Route
     data object History : Route
     data object Mine : Route

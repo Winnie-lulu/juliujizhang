@@ -1,4 +1,4 @@
-package com.sauce.bubbleledger
+﻿package com.sauce.bubbleledger
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -80,7 +80,7 @@ class WidgetEndToEndTest {
         println("spent=[$spent]")
         println("days=[$days]")
 
-        assertEquals("聚流记账", brand)
+        assertEquals("麦穗记账", brand)
         assertTrue("金额应有 ¥", amount.contains("¥"))
         assertTrue("标签有效", label.isNotBlank())
         assertTrue("已花行有内容", spent.isNotBlank())

@@ -197,23 +197,24 @@ private fun TotalCard(state: UiState) {
             .clip(sheetShape(corner = 26, tight = 8))
             .background(
                 Brush.linearGradient(
-                    listOf(c.ink, c.ink.copy(alpha = 0.86f))
+                    listOf(c.mustardSoft, c.card)
                 )
             )
+            .border(1.dp, c.mustard.copy(alpha = 0.35f), sheetShape(corner = 26, tight = 8))
             .padding(18.dp)
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "本周期已存",
-                    color = c.paper.copy(alpha = 0.72f),
+                    color = c.inkSoft,
                     fontSize = 10.sp,
                     letterSpacing = 0.6.sp
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = "${state.savingsDone} / ${state.savings.size} 已达成",
-                    color = c.mustard,
+                    color = c.rustDeep,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -221,7 +222,7 @@ private fun TotalCard(state: UiState) {
             Spacer(Modifier.height(6.dp))
             Text(
                 text = Money.pretty(saved),
-                color = c.paper,
+                color = c.ink,
                 fontFamily = HandFont,
                 fontSize = 38.sp,
                 fontWeight = FontWeight.Medium,
@@ -231,7 +232,7 @@ private fun TotalCard(state: UiState) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "目标 ${Money.pretty(target)} · ${(ratio * 100).toInt()}%",
-                    color = c.paper.copy(alpha = 0.6f),
+                    color = c.inkSoft,
                     fontSize = 10.sp
                 )
                 Spacer(Modifier.height(14.dp))
@@ -240,7 +241,7 @@ private fun TotalCard(state: UiState) {
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(CircleShape)
-                        .background(c.paper.copy(alpha = 0.18f))
+                        .background(c.card.copy(alpha = 0.8f))
                 ) {
                     if (ratio > 0f) {
                         Box(

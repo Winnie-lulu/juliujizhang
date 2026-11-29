@@ -38,7 +38,7 @@ import com.sauce.bubbleledger.ui.icons.DoodleIcon
 import com.sauce.bubbleledger.ui.icons.iconForCategory
 import com.sauce.bubbleledger.ui.theme.Ink
 
-/** 历史：每个周期的开源/节流对比。 */
+/** 历史：每个周期的收入/支出对比。 */
 @Composable
 fun HistoryScreen(
     state: UiState,
@@ -63,7 +63,7 @@ fun HistoryScreen(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "开源节流，看长期",
+                    text = "收支，看长期",
                     color = Ink.Tertiary,
                     fontSize = 11.sp
                 )
