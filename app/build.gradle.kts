@@ -12,8 +12,8 @@ android {
         applicationId = "com.sauce.bubbleledger"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.0"
+        versionCode = 7
+        versionName = "2.1"
         resourceConfigurations += listOf("zh", "en")
     }
 
@@ -66,6 +66,12 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all {
+                // 本机只有 12GB 内存，Compose + Robolectric 并发容易 OOM/超时
+                it.maxHeapSize = "3g"
+                it.maxParallelForks = 1
+                it.forkEvery = 6
+            }
         }
     }
 }
@@ -84,7 +90,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 
-    implementation("androidx.glance:glance-appwidget:1.1.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
@@ -93,5 +98,4 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core-ktx:1.6.1")
     testImplementation("androidx.compose.ui:ui-test-junit4:1.7.6")
-    testImplementation("androidx.glance:glance-appwidget-testing:1.1.1")
 }

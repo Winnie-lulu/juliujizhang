@@ -2,7 +2,6 @@
 
 import android.app.Application
 import android.util.Log
-import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sauce.bubbleledger.data.Category
@@ -21,7 +20,7 @@ import com.sauce.bubbleledger.data.RecordItem
 import com.sauce.bubbleledger.data.SavingsGoal
 import com.sauce.bubbleledger.data.SavingsState
 import com.sauce.bubbleledger.data.TxKind
-import com.sauce.bubbleledger.widget.BubbleWidget
+import com.sauce.bubbleledger.widget.LedgerWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -163,10 +162,8 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _state.value = next
-            withContext(Dispatchers.IO) {
-                runCatching { BubbleWidget().updateAll(getApplication()) }
-                    .onFailure { Log.w("LedgerVM", "widget update failed", it) }
-            }
+            // refreshAll 内部已经吞掉异常并做 IO，这里直接调即可
+            LedgerWidgetProvider.refreshAll(getApplication())
         }
     }
 

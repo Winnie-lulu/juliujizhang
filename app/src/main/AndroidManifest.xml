@@ -22,7 +22,7 @@
         </activity>
 
         <receiver
-            android:name=".widget.BubbleWidgetReceiver"
+            android:name=".widget.LedgerWidgetProvider"
             android:exported="true"
             android:label="@string/widget_name">
             <intent-filter>

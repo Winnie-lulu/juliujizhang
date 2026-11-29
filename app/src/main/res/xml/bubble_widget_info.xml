@@ -1,18 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  小组件配置。
-  注意几件事（踩过的坑）：
-  1. 不要加 widgetFeatures="reconfigurable"——本组件没有配置 Activity，
-     vivo OriginOS 会以为需要配置而把组件卡在 initialLayout。
-  2. previewImage 必须有，否则 MIUI/ColorOS 不显示。
-  3. initialLayout 用自己的布局，不能指向 Glance 内部布局。
-  4. updatePeriodMillis 不能为 0，否则系统不给刷新时机。
+  小组件配置。要点（都踩过）：
+  1. 不要 widgetFeatures="reconfigurable" —— 没有配置 Activity 时 vivo 会把组件卡住
+  2. previewImage 必须有，否则 MIUI / ColorOS 不显示组件
+  3. initialLayout 用自己的布局（不是 Glance 内部布局）
+  4. updatePeriodMillis 不为 0，否则系统可能完全不给刷新时机
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_desc"
-    android:initialLayout="@layout/widget_loading"
+    android:initialLayout="@layout/widget_main"
     android:previewImage="@drawable/widget_preview"
-    android:previewLayout="@layout/widget_loading"
+    android:previewLayout="@layout/widget_main"
     android:minHeight="110dp"
     android:minWidth="250dp"
     android:minResizeWidth="180dp"

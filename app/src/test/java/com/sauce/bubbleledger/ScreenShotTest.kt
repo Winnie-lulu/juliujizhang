@@ -36,7 +36,7 @@ class ScreenShotTest {
         val vm = LedgerViewModel(compose.activity.application)
         compose.setContent { BubbleTheme { AppRoot(vm) } }
         compose.waitForIdle()
-        compose.waitUntil(8_000) { !vm.state.value.loading }
+        compose.waitUntil(20_000) { !vm.state.value.loading }
         compose.waitForIdle()
         return vm
     }

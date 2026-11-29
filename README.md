@@ -5,7 +5,7 @@
 - **语言**：Kotlin
 - **UI**：Jetpack Compose + Material 3
 - **存储**：SQLite（原生 `SQLiteOpenHelper`，无 Room）
-- **小组件**：Jetpack Glance
+- **小组件**：传统 `RemoteViews`（不用 Glance，原因见「踩过的坑」）
 - **架构**：单 Activity + Compose 路由栈 + 单 ViewModel（`StateFlow`）
 - **零第三方运行时依赖**：除 AndroidX 外没有引入任何库
 
@@ -36,7 +36,7 @@
 - 起始日 1–28 任意设置（例：每月 10 日 → 次月 9 日）
 - 周期由「账单时间戳 + 当前起始日」**动态计算**，修改起始日会自动重新划分历史周期，账单一条不丢
 
-### 预算分两层
+### 预算分三层
 
 - **本周期预算**：单周期单独设置，存 `budgets` 表
 - **默认预算**：兜底所有没有单独设置过的周期
@@ -54,6 +54,8 @@
 
 按量缴费的分摊逻辑在 `CycleMath.spreadAmountIn`：把总额按天数摊到覆盖区间，再取与各记账周期的重叠部分。这样水电费在每月看到的是真实消耗，而不是交费当月突然一大笔。
 
+固定支出**只关联分类，不单独设图标** —— 图标对记账没有信息量。
+
 ### 攒钱计划
 
 可设多个。每个计划按周期记录存入金额，用「水位杯」展示进度：
@@ -63,13 +65,16 @@
 
 ### 桌面小组件
 
-4×2 Glance 卡片：本周期剩余预算、进度条、已花/预算、剩余天数，「＋」直达记一笔。
+4×2 卡片：本周期剩余预算、进度条、已花/预算、剩余天数，「＋」直达记一笔。
 
-> ⚠️ **已知问题**：小组件在部分真机上仍显示「账本读取超时」。见文末「已知问题」。
+用**传统 RemoteViews**：`onUpdate()` → 同步读库 → 同步 build → `updateAppWidget()`。
+没有协程、没有 Worker、没有跨进程调度，只要 `onUpdate` 被调用到就一定渲染成功。
 
 ---
 
 ## 截图
+
+### 应用内
 
 | | |
 |---|---|
@@ -82,7 +87,16 @@
 | ![记一笔](docs/screenshots/27-add-expense.png) | ![周期详情](docs/screenshots/30-cycle-detail.png) |
 | 记一笔 | 周期详情 |
 
-视觉规范对照：`docs/screenshots/40-flow-mark.png`（水纹标识各尺寸）、`docs/screenshots/10-icon-sheet.png`（全部线稿图标）
+### 桌面小组件
+
+| | |
+|---|---|
+| ![正常](docs/screenshots/50-widget-normal.png) | ![超支](docs/screenshots/51-widget-over.png) |
+| 正常（含待扣固定支出） | 超支 |
+| ![未设预算](docs/screenshots/52-widget-nobudget.png) | ![水纹](docs/screenshots/40-flow-mark.png) |
+| 未设预算 | 水纹标识 |
+
+视觉规范对照：`docs/screenshots/40-flow-mark.png`（水纹各尺寸）、`docs/screenshots/10-icon-sheet.png`（全部线稿图标）
 
 ---
 
@@ -100,15 +114,15 @@
 | 沙岸（强调） | `#C9A87C` |
 | 超支 | `#C4614A` |
 
-### 图标：全部手绘
+### 图标：全部手绘矢量
 
 不依赖任何 emoji 字体，不依赖任何图标库运行时：
 
-- **线稿图标**（`ui/icons/DoodleIcons.kt`）：24 个，24×24 网格、圆头描边，用 Compose `Canvas` + `Path` 绘制
+- **线稿图标**（`ui/icons/DoodleIcons.kt`）：24 个，24×24 网格、圆头描边，Compose `Canvas` + `Path`
 - **水纹标识**（`ui/icons/Flow.kt`）：三道汇聚水流 + 蓄水面，构图参考 [lucide](https://lucide.dev) 的 `waves`（MIT）
 - **App 图标 / 小组件预览**：纯 VectorDrawable
 
-之所以自己画：emoji 在不同系统/字体下渲染差异极大（某些 API 级别直接显示为方块），而矢量图形任何尺寸、任何设备都一致。
+之所以自己画：emoji 在不同系统/字体下渲染差异极大（某些 API 级别直接显示为方块），矢量图形任何尺寸、任何设备都一致。
 
 ---
 
@@ -118,7 +132,7 @@
 
 - JDK 17
 - Android SDK Platform 35 + Build-Tools 35.0.0
-- Gradle 8.9（项目已带 wrapper）
+- Gradle 8.9（项目带 wrapper）
 - AGP 8.7.3 / Kotlin 2.0.21
 
 ### 命令
@@ -136,9 +150,9 @@ echo "sdk.dir=/path/to/Android/sdk" > local.properties
 
 ### 关于签名
 
-`app/build.gradle.kts` 里的 `signingConfigs.release` 指向根目录的 `bubble-release.jks`。该文件已在 `.gitignore` 中排除。
+`app/build.gradle.kts` 的 `signingConfigs.release` 指向根目录 `bubble-release.jks`，该文件已在 `.gitignore` 排除。
 
-自己构建时，二选一：
+自己构建时二选一：
 
 1. 生成自己的 keystore：
    ```bash
@@ -147,7 +161,7 @@ echo "sdk.dir=/path/to/Android/sdk" > local.properties
    ```
    然后改 `app/build.gradle.kts` 里的密码与别名。
 
-2. 或直接删掉 `signingConfig` 那一行，用 `assembleDebug`。
+2. 或删掉 `signingConfig` 那一行，用 `assembleDebug`。
 
 ---
 
@@ -159,7 +173,7 @@ app/src/main/java/com/sauce/bubbleledger/
 ├─ data/
 │  ├─ Models.kt                     # Category / RecordItem / Cycle / FixedExpense / SavingsGoal...
 │  ├─ CycleMath.kt                  # 周期与分摊数学（核心，无 Android 依赖，可纯 JVM 测试）
-│  ├─ Money.kt                      # 金额格式化/解析（分 ↔ 显示），DecimalFormat 用 ThreadLocal
+│  ├─ Money.kt                      # 金额格式化/解析，DecimalFormat 用 ThreadLocal
 │  ├─ Prefs.kt                      # 周期起始日、默认预算
 │  ├─ DbHelper.kt                   # 建表 + 幂等 schema 校验
 │  ├─ SafeDbHelper.kt               # 数据库打不开时自动重建，避免闪退
@@ -173,15 +187,14 @@ app/src/main/java/com/sauce/bubbleledger/
 │  └─ screens/                      # 12 个页面
 └─ widget/
    ├─ WidgetData.kt                 # 小组件只读的几个数
-   ├─ BubbleWidget.kt               # Glance 布局
-   └─ BubbleWidgetReceiver.kt       # 主动刷新 + 重试
+   └─ LedgerWidgetProvider.kt       # RemoteViews 同步渲染
 ```
 
 ---
 
 ## 测试
 
-**78 个单元测试，全部通过。**
+**82 个单元测试，全部通过。**
 
 | 测试类 | 数量 | 覆盖 |
 |---|---|---|
@@ -190,48 +203,60 @@ app/src/main/java/com/sauce/bubbleledger/
 | `KeypadTest` | 7 | 自绘键盘的输入规则 |
 | `FixedModeTest` | 9 | 三种固定支出模式、按天分摊、跨期归属 |
 | `RepositoryV3Test` | 26 | 收入/支出、标签、分类月预算、固定支出、攒钱计划的全部读写 |
-| **`SchemaUpgradeTest`** | **3** | **模拟缺列的旧库，验证升级自愈**（见「已知问题」） |
-| `MainActivityLaunchTest` | 3 | 真实启动 Activity 不崩溃（冷启动 / 带跳转参数 / 已有数据） |
-| `WidgetDiscoveryTest` | 6 | 小组件配置字段完整、`initialLayout` 可 inflate |
+| `SchemaUpgradeTest` | 3 | 模拟缺列的旧库，验证升级自愈 |
+| `MainActivityLaunchTest` | 3 | 真实启动 Activity 不崩溃 |
+| **`WidgetDataTest`** | **5** | **小组件数据读取：空库 / 有账目 / 固定支出 / 收入 / 跨期分摊** |
+| **`WidgetRenderTest`** | **6** | **RemoteViews 能 inflate、控件齐全、字段有值** |
+| **`WidgetShotTest`** | **3** | **真实渲染三种状态并截图** |
 | `ScreenShotTest` | 12 | Robolectric 渲染 12 张页面截图 |
-| `IconSheetTest` / `WheatRenderTest` | 2 | 图标对照图 |
+| `IconSheetTest` | 1 | 图标对照图 |
 
-测试全部跑在 JVM 上（Robolectric），**不需要模拟器**。
+全部跑在 JVM 上（Robolectric），**不需要模拟器**。
 
 ```bash
 ./gradlew :app:testDebugUnitTest
 ```
 
-截图会输出到 `app/build/screenshots/`。
+截图输出到 `app/build/screenshots/`。
+
+> 注：`app/build.gradle.kts` 里给测试配置了 `maxParallelForks = 1` / `forkEvery = 6`。
+> Compose + Robolectric 在小内存机器上并发会 OOM，串行跑更稳。
 
 ---
 
-## 踩过的坑（写下来防止重犯）
+## 踩过的坑
 
-### 1. 加列必须提升 DB_VERSION
+### 1. Glance 在国产 ROM 上不可靠 —— 最终弃用
 
-上一版给 `fixed_expenses` 加了 `icon` 列但忘了升 `DB_VERSION`，导致 `onUpgrade` 不执行、老库缺列、查询直接抛 `no such column: icon` —— App 和小部件双双读不出数据。
+**症状**：小组件永远停在 `initialLayout`，或显示「读取超时」。
 
-现在 `onUpgrade` 改成幂等的 `ensureSchema()`：缺表建表、缺列补列，并从 `onCreate` 抽出来复用。`SchemaUpgradeTest` 手工构造缺列的旧库做回归。
+**排查过程**：
+- 先怀疑数据层 → 写了 `WidgetDataTest`，5 个场景（空库/有账目/固定支出/收入/跨期分摊）全部正常读取，**数据层没问题**
+- 再怀疑 Glance 渲染 → 确认 Glance 的链路是 `GlanceAppWidget → CoroutineWorker → updateAppWidget`，依赖后台协程调度
+- vivo OriginOS / MIUI 会把这类后台任务判定为「无用唤醒」并中断，组件就永远停在初始布局
 
-### 2. SQLiteOpenHelper 必须缓存
+**解决**：换成传统 `RemoteViews`。整条链路变成同步执行，没有协程也没有 Worker。
+副作用是 APK 从 7.65 MB 降到 6.1 MB。
 
-`SafeDbHelper` 第一版在打开成功时忘了存引用，导致**每次数据库访问都重新打开一次**。首页要读 10 次 → 打开 10 次，直接卡死。
+### 2. 加列必须提升 DB_VERSION
 
-### 3. DecimalFormat 不是线程安全的
+给 `fixed_expenses` 加了 `icon` 列但忘了升 `DB_VERSION`，导致 `onUpgrade` 不执行、老库缺列、查询直接抛 `no such column: icon` —— App 和小部件双双读不出数据。
+
+现在 `onUpgrade` 改成幂等的 `ensureSchema()`：缺表建表、缺列补列。`SchemaUpgradeTest` 手工构造缺列的旧库做回归。
+
+### 3. SQLiteOpenHelper 必须缓存
+
+`SafeDbHelper` 第一版打开成功时忘了存引用，导致**每次数据库访问都重新打开一次**。首页读 10 次 → 打开 10 次，直接卡死。
+
+### 4. DecimalFormat 不是线程安全的
 
 主线程渲染和 IO 线程的 `buildState` 会同时调用 `Money.format`，共用实例会输出错乱。已改为 `ThreadLocal`。
 
-### 4. 国产 ROM 的小组件陷阱
+### 5. RemoteViews 的布局限制
 
-- `widgetFeatures="reconfigurable"`：如果没有配置 Activity，vivo OriginOS 会把组件卡在 `initialLayout`
-- 缺 `previewImage`：MIUI / ColorOS 直接不显示组件
-- `initialLayout` 不能指向 Glance 内部布局，某些 ROM 无法 inflate
-- `updatePeriodMillis=0`：系统可能完全不给刷新时机
+`RemoteViews` 只支持有限的一组 View（`TextView` / `ImageView` / `LinearLayout` / `FrameLayout` / `Button` 等），**裸 `<View>` 会 inflate 失败**（`Error inflating class android.view.View`）。进度条必须用 `ImageView` + `background` 实现。
 
-### 5. Robolectric 不能验证小组件是否出现在选择器
-
-`AppWidgetManager.installedProviders` 在 Robolectric 下恒为空（它不解析 manifest 的 receiver）。拿它做断言永远是假阴性。改为直接校验 widget info XML + 真实 inflate `initialLayout`。
+另外 RemoteViews 不支持 `layout_weight`，进度宽度要用 `setViewLayoutWidth(px, COMPLEX_UNIT_PX)` 按实际像素设置。
 
 ### 6. Compose 的几个编译陷阱
 
@@ -243,32 +268,16 @@ app/src/main/java/com/sauce/bubbleledger/
 
 ## 已知问题
 
-### 小组件在部分真机显示「账本读取超时」
-
-**状态**：未解决。
-
-**现象**：桌面小组件显示「点开更新一下 / 账本读取超时，打开 App 即可恢复」，但打开 App 后也不恢复。
-
-**已做的排查**：
-- ✅ 数据库 schema 已修（`SchemaUpgradeTest` 通过）
-- ✅ 小组件配置字段已补全（`WidgetDiscoveryTest` 通过）
-- ✅ `provideGlance` 加了失败兜底，不再显示占位
-- ✅ Receiver 加了主动刷新 + 3 次重试
-- ❌ 真机上仍复现
-
-**下一步方向**：怀疑是 Glance 的 `updateAll` 在 vivo OriginOS 的后台限制下被中断。可考虑改用 WorkManager 建一个前台可见的任务，或直接放弃 Glance 改回传统 `RemoteViews`（`RemoteViews` 没有协程和后台调度依赖，更可控）。
-
-### 其他
-
 - 没有数据导出 / 备份 / 云同步
 - 没有多币种
 - 不支持 CSV 导入
+- UI 细节仍在打磨（图标、间距、配色统一性）
 
 ---
 
 ## License
 
-个人项目，未指定开源协议。如需使用请先联系仓库所有者。
+个人项目，未指定开源协议。
 
 图标参考来源：
 - [lucide](https://lucide.dev) — MIT

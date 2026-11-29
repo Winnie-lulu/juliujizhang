@@ -3,4 +3,6 @@
     <string name="app_name">聚流记账</string>
     <string name="widget_name">聚流记账 · 本周期</string>
     <string name="widget_desc">一眼看到本周期还剩多少预算</string>
+    <string name="widget_brand">聚流记账</string>
+    <string name="widget_add_desc">记一笔</string>
 </resources>
