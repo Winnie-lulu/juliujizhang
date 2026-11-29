@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  小组件配置。要点（都踩过）：
-  1. 不要 widgetFeatures="reconfigurable" —— 没有配置 Activity 时 vivo 会把组件卡住
-  2. previewImage 必须有，否则 MIUI / ColorOS 不显示组件
-  3. initialLayout 用自己的布局（不是 Glance 内部布局）
-  4. updatePeriodMillis 不为 0，否则系统可能完全不给刷新时机
+  小组件配置。
+
+  尺寸说明（关键）：
+  4x2 格子在不同启动器上宽度差异很大，minWidth 设太大会导致
+  「选择器里看不到」或「拖上去提示空间不足」。按官方公式：
+    70 * n - 30  (dp, 每个 cell 70dp，减去 padding)
+  4 格 = 70*4-30 = 250dp，2 格 = 70*2-30 = 110dp。
+  但 vivo / 部分启动器 cell 更小，若严格 250dp 会判定放不下。
+  因此 minWidth 放宽到 180dp，靠 resizeMode 让用户自己拉。
+
+  另外：
+  - 不要 widgetFeatures="reconfigurable"（无配置 Activity 时 vivo 会卡住）
+  - previewImage 必须有，否则 MIUI/ColorOS 不列出来
+  - initialLayout / previewLayout 用自己的布局
+  - updatePeriodMillis 不为 0
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_desc"
@@ -12,9 +22,11 @@
     android:previewImage="@drawable/widget_preview"
     android:previewLayout="@layout/widget_main"
     android:minHeight="110dp"
-    android:minWidth="250dp"
-    android:minResizeWidth="180dp"
-    android:minResizeHeight="110dp"
+    android:minWidth="180dp"
+    android:minResizeWidth="140dp"
+    android:minResizeHeight="100dp"
+    android:maxResizeWidth="600dp"
+    android:maxResizeHeight="400dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"

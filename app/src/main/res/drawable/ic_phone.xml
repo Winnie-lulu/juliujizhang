@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 手绘风格图标。底本：Oreo Doodle Icons (MIT, Nicole Tang)；缺失项按同笔触自绘。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M13.2 8.4c7.2-.7 14.3-.7 21.4.2c1 10.2 1.4 20.4.3 30.7c-7.2.9-14.4.9-21.6.2c-1.1-10.3-1.2-20.7-.1-31.1" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M23.3 32.5c.6-.6 1.7-.3 1.7.5c.1.7-.1 1.2-1 1.3c-.9-.1-1.5-.8-1.1-1.4Z" />
+</vector>
