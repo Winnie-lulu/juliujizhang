@@ -5,6 +5,7 @@ import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.util.Log
+import java.io.File
 
 /**
  * 数据库打不开时的自愈：
@@ -28,6 +29,9 @@ class SafeDbHelper(
     private val dbVersion = version
     private val create = onCreate
     private val upgrade = onUpgrade
+
+    /** 库文件路径，用来判断「连接还活着但文件已经没了」。 */
+    private val dbFile: File = appContext.getDatabasePath(dbName)
 
     @Volatile
     private var helper: android.database.sqlite.SQLiteOpenHelper? = null
@@ -53,17 +57,36 @@ class SafeDbHelper(
             }
         }
 
+    /**
+     * 拿可写库。
+     *
+     * 先看缓存里那个连接还对不对：如果库文件已经被删掉（清数据、测试删库、
+     * 外部清理），旧连接还握着一个已 unlink 的 inode，写进去等于扔进黑洞，
+     * 必须丢掉重开。只做一次 `File.exists()`，代价可以忽略。
+     */
     fun writable(): SQLiteDatabase {
         helper?.let { h ->
-            runCatching { return h.writableDatabase }
-                .onFailure { Log.w(TAG, "reuse helper failed, rebuilding", it) }
+            if (!dbFile.exists()) {
+                Log.w(TAG, "db file vanished, dropping cached helper")
+                runCatching { h.close() }
+                synchronized(this) { helper = null }
+            } else {
+                runCatching { return h.writableDatabase }
+                    .onFailure { Log.w(TAG, "reuse helper failed, rebuilding", it) }
+            }
         }
         return openOrRebuild()
     }
 
     fun readable(): SQLiteDatabase = writable()
 
+    @Synchronized
     private fun openOrRebuild(): SQLiteDatabase {
+        helper?.let { h ->
+            runCatching { return h.writableDatabase }
+                .onFailure { Log.w(TAG, "open cached helper failed, rebuilding", it) }
+        }
+
         val first = build()
         val db = try {
             first.writableDatabase
@@ -84,8 +107,10 @@ class SafeDbHelper(
     }
 
     fun close() {
-        runCatching { helper?.close() }
-        helper = null
+        synchronized(this) {
+            runCatching { helper?.close() }
+            helper = null
+        }
     }
 
     companion object {

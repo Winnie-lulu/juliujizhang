@@ -51,9 +51,11 @@ import com.sauce.bubbleledger.ui.icons.Doodle
 import com.sauce.bubbleledger.ui.icons.DoodleIcon
 import com.sauce.bubbleledger.ui.icons.PICKABLE_ICONS
 import com.sauce.bubbleledger.ui.icons.iconForFixed
+import com.sauce.bubbleledger.ui.theme.Craft
 import com.sauce.bubbleledger.ui.theme.Ink
 import java.time.LocalDate
 import java.util.Calendar
+import androidx.compose.ui.text.input.TextFieldValue
 
 /**
  * 固定支出编辑。三种模式表单不同：
@@ -71,27 +73,31 @@ fun FixedEditScreen(
     val context = LocalContext.current
     val categories = state.expenseCategories
 
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
     var mode by rememberSaveable { mutableStateOf(FixedMode.FIXED) }
     var amountText by rememberSaveable { mutableStateOf("") }
     var chargeDay by rememberSaveable { mutableStateOf(5) }
     var iconKey by rememberSaveable { mutableStateOf(Doodle.Repeat.name) }
     var categoryId by rememberSaveable { mutableStateOf(0L) }
-    var note by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
     var active by rememberSaveable { mutableStateOf(true) }
     var loaded by rememberSaveable { mutableStateOf(fixedId == null) }
 
     LaunchedEffect(fixedId) {
         if (fixedId != null && !loaded) {
             vm.loadFixed(fixedId)?.let { fixed ->
-                name = fixed.name
+                name = TextFieldValue(fixed.name)
                 mode = fixed.mode
                 amountText = Money.plain(fixed.amountCents).replace(",", "")
                     .trimEnd('0').trimEnd('.')
                 chargeDay = fixed.chargeDay
                 iconKey = iconForFixed(fixed.icon).name
                 categoryId = fixed.categoryId
-                note = fixed.note
+                note = TextFieldValue(fixed.note)
                 active = fixed.active
             }
             loaded = true
@@ -105,7 +111,7 @@ fun FixedEditScreen(
     }
 
     val cents = Money.parseInput(amountText)
-    val canSave = name.isNotBlank() && categoryId != 0L &&
+    val canSave = name.text.isNotBlank() && categoryId != 0L &&
         (mode == FixedMode.METERED || cents != null)
 
     Column(modifier = Modifier.fillMaxSize().background(Ink.Paper)) {
@@ -153,7 +159,7 @@ fun FixedEditScreen(
             FieldBlock(label = "名称") {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { if (it.length <= 14) name = it },
+                    onValueChange = { name = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = {
@@ -178,7 +184,7 @@ fun FixedEditScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(13.dp))
-                            .background(Ink.SkySoft)
+                            .background(Craft.colors.mustardSoft)
                             .padding(12.dp)
                     ) {
                         Column {
@@ -272,7 +278,7 @@ fun FixedEditScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(11.dp))
-                                    .background(if (selected) Ink.PaperDeep else Color.Transparent)
+                                    .background(if (selected) Craft.colors.mustard else Color.Transparent)
                                     .then(
                                         if (selected) Modifier
                                         else Modifier.border(
@@ -285,7 +291,7 @@ fun FixedEditScreen(
                             ) {
                                 Text(
                                     text = cat.name,
-                                    color = if (selected) Ink.Primary else Ink.Secondary,
+                                    color = if (selected) Craft.colors.ink else Ink.Secondary,
                                     fontSize = 11.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1
@@ -301,7 +307,7 @@ fun FixedEditScreen(
             FieldBlock(label = "备注（可选）") {
                 OutlinedTextField(
                     value = note,
-                    onValueChange = { if (it.length <= 40) note = it },
+                    onValueChange = { note = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = {
@@ -336,7 +342,7 @@ fun FixedEditScreen(
                         onCheckedChange = { active = it },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = Ink.Primary,
+                            checkedTrackColor = Craft.colors.mustard,
                             uncheckedThumbColor = Color.White,
                             uncheckedTrackColor = Ink.Line
                         )
@@ -362,13 +368,13 @@ fun FixedEditScreen(
                     else Money.parseInput(amountText) ?: return@PrimaryButton
                     vm.saveFixed(
                         id = fixedId,
-                        name = name.trim(),
+                        name = name.text.take(20).trim(),
                         mode = mode,
                         iconKey = iconKey,
                         amountCents = amount,
                         categoryId = categoryId,
                         chargeDay = chargeDay,
-                        note = note.trim(),
+                        note = note.text.take(60).trim(),
                         active = active,
                         onSaved = onBack
                     )
@@ -391,9 +397,9 @@ private fun ModeOption(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(13.dp))
-            .background(if (selected) Ink.Primary.copy(alpha = 0.06f) else Ink.Card)
+            .background(if (selected) Craft.colors.mustardSoft else Ink.Card)
             .then(
-                if (selected) Modifier.border(1.5.dp, Ink.Primary, RoundedCornerShape(13.dp))
+                if (selected) Modifier.border(1.5.dp, Craft.colors.mustard, RoundedCornerShape(13.dp))
                 else Modifier.border(1.dp, Ink.Line, RoundedCornerShape(13.dp))
             )
             .clickable { onPick(mode) }
@@ -405,13 +411,13 @@ private fun ModeOption(
                 .size(18.dp)
                 .clip(CircleShape)
                 .then(
-                    if (selected) Modifier.background(Ink.Primary)
+                    if (selected) Modifier.background(Craft.colors.mustard)
                     else Modifier.border(1.4.dp, Ink.Line, CircleShape)
                 ),
             contentAlignment = Alignment.Center
         ) {
             if (selected) {
-                DoodleIcon(Doodle.Check, size = 10.dp, color = Color.White)
+                DoodleIcon(Doodle.Check, size = 10.dp, color = Craft.colors.ink)
             }
         }
         Spacer(Modifier.width(9.dp))
@@ -457,13 +463,13 @@ private fun DayPicker(current: Int, onPick: (Int) -> Unit) {
                             .weight(1f)
                             .height(30.dp)
                             .clip(CircleShape)
-                            .background(if (selected) Ink.Primary else Color.Transparent)
+                            .background(if (selected) Craft.colors.mustard else Color.Transparent)
                             .clickable { onPick(day) },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "$day",
-                            color = if (selected) Color.White else Ink.Tertiary,
+                            color = if (selected) Craft.colors.ink else Ink.Tertiary,
                             fontSize = 10.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                         )
@@ -476,9 +482,9 @@ private fun DayPicker(current: Int, onPick: (Int) -> Unit) {
 
 @Composable
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Ink.Primary,
-    unfocusedBorderColor = Ink.Line,
-    focusedContainerColor = Ink.Card,
-    unfocusedContainerColor = Ink.Card,
-    cursorColor = Ink.Primary
+    focusedBorderColor = Craft.colors.mustard,
+    unfocusedBorderColor = Craft.colors.line,
+    focusedContainerColor = Craft.colors.card,
+    unfocusedContainerColor = Craft.colors.card,
+    cursorColor = Craft.colors.rust
 )

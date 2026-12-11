@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
-import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.sauce.bubbleledger.MainActivity
@@ -162,21 +161,21 @@ class LedgerWidgetProvider : AppWidgetProvider() {
             context.getColor(if (over) R.color.alert else R.color.ink_primary)
         )
 
-        // 进度条：RemoteViews 没有 layout_weight，用绝对宽度
+        // 进度条：用 ClipDrawable 的 level（0..10000）控制填充长度。
+        // 不能用 setViewLayoutWidth —— 那是 API 31 的方法，
+        // Android 11 及以下会抛 NoSuchMethodError，整个小组件退回兜底布局。
         if (snap.progress > 0.001f) {
-            val density = context.resources.displayMetrics.density
-            val widthDp = availableWidthDp(manager, widgetId)
-            val trackDp = (widthDp - 32).coerceAtLeast(60)
-            val fillPx = (trackDp * snap.progress * density).toInt()
-                .coerceAtLeast((3 * density).toInt())
-
             views.setViewVisibility(R.id.v_progress, View.VISIBLE)
-            views.setViewLayoutWidth(
-                R.id.v_progress, fillPx.toFloat(), TypedValue.COMPLEX_UNIT_PX
+            // 先换图（会重置 level），再设 level
+            views.setImageViewResource(
+                R.id.v_progress,
+                if (over) R.drawable.widget_fill_alert_clip else R.drawable.widget_fill_clip
             )
+            // RemoteViews 没有 setImageViewLevel，用 setInt 反射调 ImageView.setImageLevel
             views.setInt(
-                R.id.v_progress, "setBackgroundResource",
-                if (over) R.drawable.widget_fill_alert else R.drawable.widget_fill
+                R.id.v_progress,
+                "setImageLevel",
+                (snap.progress.coerceIn(0f, 1f) * 10_000).toInt()
             )
         } else {
             views.setViewVisibility(R.id.v_progress, View.GONE)
@@ -198,13 +197,6 @@ class LedgerWidgetProvider : AppWidgetProvider() {
         views.setOnClickPendingIntent(R.id.btn_add, openAdd(context))
 
         return views
-    }
-
-    private fun availableWidthDp(manager: AppWidgetManager, widgetId: Int): Int {
-        val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
-            ?: return 250
-        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-        return minW.coerceIn(180, 600)
     }
 
     private fun openApp(context: Context): PendingIntent {

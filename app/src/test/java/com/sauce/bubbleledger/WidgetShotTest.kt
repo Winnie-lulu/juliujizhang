@@ -39,6 +39,7 @@ class WidgetShotTest {
     fun setUp() {
         app = RuntimeEnvironment.getApplication()
         app.deleteDatabase("bubble_ledger.db")
+        com.sauce.bubbleledger.data.DbHelper.resetForTests()
     }
 
     private fun seed(budget: Long, spent: Long, pendingFixed: Long = 0) {

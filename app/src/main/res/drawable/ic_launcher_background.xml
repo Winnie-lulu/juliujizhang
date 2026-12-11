@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标底色：从麦穗金软到琥珀的竖向渐变，比纯色更有纸的厚度。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:endColor="#E0B264"
+        android:startColor="#FBEBC7" />
+</shape>

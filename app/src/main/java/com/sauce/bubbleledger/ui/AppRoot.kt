@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import com.sauce.bubbleledger.data.FixedItem
 import com.sauce.bubbleledger.data.TxKind
 import com.sauce.bubbleledger.ui.icons.Doodle
@@ -83,17 +85,21 @@ fun AppRoot(vm: LedgerViewModel) {
     val showTabs = route is Route.Income || route is Route.Expense ||
         route is Route.History || route is Route.Mine
 
-    BackHandler(enabled = stack.size > 1) { vm.back() }
-
     var fixedForMetered by remember { mutableStateOf<FixedItem?>(null) }
+
+    // 返回键：先关浮层，再退页面。
+    // 以前这里只判 stack.size，导致「登记缴费」浮层开着时按返回，
+    // 浮层不关、底下的固定支出页却被 pop 了。
+    BackHandler(enabled = fixedForMetered != null || stack.size > 1) {
+        if (fixedForMetered != null) fixedForMetered = null else vm.back()
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(c.paper)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-    ) {
-        when (val current = route) {
+    ) {        when (val current = route) {
             is Route.Income -> IncomeScreen(
                 state = state,
                 onAddIncome = { vm.open(Route.Add(kind = TxKind.INCOME)) },
@@ -185,8 +191,10 @@ fun AppRoot(vm: LedgerViewModel) {
                 state = state,
                 onSetStartDay = { vm.setCycleStartDay(it) },
                 onSetDefaultBudget = { vm.setDefaultBudget(it) },
+                onSetThemeMode = { vm.setThemeMode(it) },
                 onOpenFixed = { vm.open(Route.Fixed) },
                 onOpenCategories = { vm.open(Route.Categories) },
+                onOpenAbout = { vm.open(Route.About) },
                 onBack = { vm.back() }
             )
 
@@ -217,6 +225,20 @@ fun AppRoot(vm: LedgerViewModel) {
         }
 
         if (showTabs && fixedForMetered == null) {
+            // 底部渐隐：内容从导航条下方滚过去时不至于糊在药丸四周
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(112.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.45f to c.paper.copy(alpha = 0.86f),
+                            1f to c.paper
+                        )
+                    )
+            )
             CraftBottomBar(
                 current = route,
                 onSelect = { vm.switchTab(it) },
@@ -226,6 +248,31 @@ fun AppRoot(vm: LedgerViewModel) {
                 },
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
+        }
+
+        // 写库失败/读库失败的提示：以前只写进 state 从不显示，
+        // 用户看到的是「点了保存没反应」。现在必须浮出来，并且几秒后自己消失。
+        state.loadError?.let { message ->
+            LaunchedEffect(message) {
+                delay(4000)
+                vm.clearError()
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 120.dp)
+                    .padding(horizontal = Space.md)
+                    .clip(pillShape())
+                    .background(c.ink.copy(alpha = 0.92f))
+                    .clickable { vm.clearError() }
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = message,
+                    color = c.paper,
+                    fontSize = 11.sp
+                )
+            }
         }
     }
 }
@@ -336,7 +383,7 @@ private fun TabItem(
             DoodleIcon(
                 icon = spec.icon,
                 size = 16.dp,
-                color = if (selected) c.rustDeep else c.inkFaint
+                color = if (selected) c.rustDeep else c.inkSoft
             )
             if (selected) {
                 Spacer(Modifier.width(5.dp))

@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  自适应启动图标。
+  background = PIL 画的手工纸（纤维 + 颗粒 + 压角）；
+  foreground = Twemoji 的「稻穗」(CC-BY 4.0)，转成 VectorDrawable，
+               保证任意尺寸都锐利 —— 之前用程序模拟笔触，
+               笔画会变成「两头尖的香肠」，很难看。
+  monochrome = 同一素材，系统主题图标会自动取剪影上色。
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/icon_bg" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@drawable/ic_launcher_paper" />
+    <foreground android:drawable="@drawable/ic_sheaf_twemoji" />
+    <monochrome android:drawable="@drawable/ic_sheaf_twemoji" />
 </adaptive-icon>

@@ -29,6 +29,7 @@ class SchemaUpgradeTest {
     fun setUp() {
         app = RuntimeEnvironment.getApplication()
         app.deleteDatabase(DB_NAME)
+        com.sauce.bubbleledger.data.DbHelper.resetForTests()
     }
 
     @Test

@@ -44,7 +44,17 @@ data class RecordItem(
     val tag: ExpenseTag,
     /** 分摊区间（只有水电这种按量缴费才有），闭开区间。 */
     val spreadStart: LocalDate?,
-    val spreadEnd: LocalDate?
+    val spreadEnd: LocalDate?,
+    /**
+     * 这条账由哪条固定支出生成（手工记的账为 null）。
+     *
+     * 有了它，勾选/取消勾选才能精确对上账目：
+     * 以前靠「备注 + 金额 + 日期」猜，用户改过金额或备注就删不掉，
+     * 同名同额的两条固定支出还会互相删错。
+     */
+    val fixedId: Long? = null,
+    /** 固定支出对应的扣款日（`yyyy-MM-dd`），配合 [fixedId] 定位唯一一条。 */
+    val fixedPeriod: String? = null
 ) {
     val isSpread: Boolean get() = spreadStart != null && spreadEnd != null
 

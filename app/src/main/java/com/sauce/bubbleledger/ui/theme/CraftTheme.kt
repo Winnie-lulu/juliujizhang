@@ -7,6 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import com.sauce.bubbleledger.data.Prefs
 
 private fun craftScheme(c: CraftColors, dark: Boolean) = if (dark) {
     darkColorScheme(
@@ -66,11 +67,25 @@ private fun craftScheme(c: CraftColors, dark: Boolean) = if (dark) {
     )
 }
 
+/**
+ * 把「外观」设置解析成实际是否走深色。
+ *
+ * 0 跟随系统、1 浅色、2 深色。默认是 1 —— 纸感浅色是这个 App 的主形态，
+ * 手机系统开了深色也不该把界面翻成黑底，除非用户自己选。
+ */
+@Composable
+fun resolveDarkTheme(themeMode: Int): Boolean = when (themeMode) {
+    Prefs.THEME_DARK -> true
+    Prefs.THEME_LIGHT -> false
+    else -> isSystemInDarkTheme()
+}
+
 @Composable
 fun CraftTheme(
-    dark: Boolean = isSystemInDarkTheme(),
+    themeMode: Int = Prefs.THEME_LIGHT,
     content: @Composable () -> Unit
 ) {
+    val dark = resolveDarkTheme(themeMode)
     val craft = if (dark) DarkCraft else LightCraft
     CompositionLocalProvider(LocalCraft provides craft) {
         MaterialTheme(
@@ -90,10 +105,19 @@ object Craft {
 
 // 兼容旧调用
 @Composable
-fun BubbleTheme(content: @Composable () -> Unit) = CraftTheme(content = content)
+fun BubbleTheme(
+    themeMode: Int = Prefs.THEME_LIGHT,
+    content: @Composable () -> Unit
+) = CraftTheme(themeMode = themeMode, content = content)
 
 @Composable
-fun WaterTheme(content: @Composable () -> Unit) = CraftTheme(content = content)
+fun WaterTheme(
+    themeMode: Int = Prefs.THEME_LIGHT,
+    content: @Composable () -> Unit
+) = CraftTheme(themeMode = themeMode, content = content)
 
 @Composable
-fun WheatTheme(content: @Composable () -> Unit) = CraftTheme(content = content)
+fun WheatTheme(
+    themeMode: Int = Prefs.THEME_LIGHT,
+    content: @Composable () -> Unit
+) = CraftTheme(themeMode = themeMode, content = content)

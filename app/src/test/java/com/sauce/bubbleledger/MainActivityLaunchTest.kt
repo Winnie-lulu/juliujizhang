@@ -50,6 +50,7 @@ class MainActivityLaunchTest {
     fun `已有数据库（模拟覆盖升级）启动不崩溃`() {
         val app = RuntimeEnvironment.getApplication()
         app.deleteDatabase("bubble_ledger.db")
+        com.sauce.bubbleledger.data.DbHelper.resetForTests()
         // 先建库写点数据，模拟用户已有账本
         val repo = com.sauce.bubbleledger.data.LedgerRepository(app)
         val cat = repo.expenseCategories().first()

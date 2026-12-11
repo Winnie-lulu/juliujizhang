@@ -30,6 +30,7 @@ class WidgetDataTest {
     fun setUp() {
         app = RuntimeEnvironment.getApplication()
         app.deleteDatabase("bubble_ledger.db")
+        com.sauce.bubbleledger.data.DbHelper.resetForTests()
     }
 
     @Test

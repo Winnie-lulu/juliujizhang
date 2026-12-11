@@ -11,11 +11,13 @@ import com.sauce.bubbleledger.data.Cycle
 import com.sauce.bubbleledger.data.CycleDetail
 import com.sauce.bubbleledger.data.CycleMath
 import com.sauce.bubbleledger.data.CycleSummary
+import com.sauce.bubbleledger.data.DbHelper
 import com.sauce.bubbleledger.data.ExpenseTag
 import com.sauce.bubbleledger.data.FixedExpense
 import com.sauce.bubbleledger.data.FixedItem
 import com.sauce.bubbleledger.data.FixedMode
 import com.sauce.bubbleledger.data.LedgerRepository
+import com.sauce.bubbleledger.data.Prefs
 import com.sauce.bubbleledger.data.RecordItem
 import com.sauce.bubbleledger.data.SavingsGoal
 import com.sauce.bubbleledger.data.SavingsState
@@ -59,6 +61,9 @@ data class UiState(
     val cycle: Cycle = CycleMath.cycleFor(LocalDate.now(), 10),
     val startDay: Int = 10,
     val budgetCents: Long = 0L,
+
+    /** 外观：0 跟随系统、1 浅色、2 深色。默认浅色。 */
+    val themeMode: Int = Prefs.THEME_LIGHT,
 
     // 支出
     val expenseRecords: List<RecordItem> = emptyList(),
@@ -121,6 +126,15 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
     private val _stack = MutableStateFlow<List<Route>>(listOf(Route.Expense))
     val stack: StateFlow<List<Route>> = _stack.asStateFlow()
 
+    /**
+     * reload 会并发：点保存触发一次、onResume 触发一次、连续快速操作再触发几次。
+     * 每个都是独立协程，没有序号保护的话，**先发起但后完成**的那次会把新数据
+     * 盖回旧数据 —— 用户看到的就是「明明保存了，列表还是老样子」。
+     *
+     * 注意：必须声明在 init 之前，因为 init 里就会调 reload()。
+     */
+    private val reloadSeq = java.util.concurrent.atomic.AtomicLong(0)
+
     init {
         reload()
     }
@@ -150,17 +164,29 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- 读取 ----------
 
     fun reload() {
+        val seq = reloadSeq.incrementAndGet()
         viewModelScope.launch {
             val next = withContext(Dispatchers.IO) {
+                // 先补一次结构：旧库可能缺列（例如 categories.icon），
+                // 不补的话查询会一直报 no such column，账本整个打不开。
+                runCatching { DbHelper.ensureSchema(getApplication()) }
+                    .onFailure { Log.e(TAG, "ensureSchema failed", it) }
+
                 // 数据库 / 日期计算任何一步抛异常都不能让进程崩掉。
                 // 真机（尤其国产 ROM 首次建库、SD 卡损坏、后台被杀）出现过
                 // SQLiteDatabaseCorruptException / IllegalStateException，
                 // 这里兜底成「空账本 + 错误提示」，让 UI 还能进去。
                 runCatching { buildState() }.getOrElse { error ->
-                    Log.e("LedgerVM", "buildState failed", error)
-                    _state.value.copy(loading = false, loadError = error.message ?: "读取失败")
+                    Log.e(TAG, "buildState failed", error)
+                    _state.value.copy(
+                        loading = false,
+                        // 不要把这句 SQL 原文抛给用户看
+                        loadError = "账本读取失败，已尝试自动修复，请重新打开 App"
+                    )
                 }
             }
+            // 有更新的 reload 已经跑过（或正在跑）就别覆盖它
+            if (seq != reloadSeq.get()) return@launch
             _state.value = next
             // refreshAll 内部已经吞掉异常并做 IO，这里直接调即可
             LedgerWidgetProvider.refreshAll(getApplication())
@@ -187,9 +213,12 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
 
         val todayStart = CycleMath.startMillis(today)
         val todayEnd = CycleMath.startMillis(today.plusDays(1))
+        // 「今日」也要按天折算：今天登记一笔覆盖 3 个月的电费 300，
+        // 今日应该是今天的份额（约 3.3 元），不是 300。
+        // 否则首页「今日」和「本周期已花」永远对不上。
         val todayExpense = expenses
             .filter { it.createdAt in todayStart until todayEnd }
-            .sumOf { it.amountCents }
+            .sumOf { it.amountIn(today, today.plusDays(1)) }
 
         val allCats = repo.allCategories()
         val catById = allCats.associateBy { it.id }
@@ -217,19 +246,43 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
 
         // 历史
         val allRecords = repo.allRecords()
-        val byCycle = allRecords.groupBy {
-            CycleMath.cycleFor(CycleMath.localDate(it.createdAt), startDay).key
+        // 按周期分组。
+        // 注意：分摊记录（水电）会跨好几个月，只按 createdAt 归到「记账那天所在的周期」
+        // 会让后面每个周期都看不到它。必须把它塞进它真正覆盖的每个周期。
+        val byCycle = mutableMapOf<String, MutableList<RecordItem>>()
+        allRecords.forEach { r ->
+            val start = r.spreadStart
+            val end = r.spreadEnd
+            if (start != null && end != null && r.isSpread) {
+                var c = CycleMath.cycleFor(start, startDay)
+                var g = 0
+                while (g < 36 && c.start.isBefore(end)) {
+                    if (r.touches(c.start, c.endExclusive)) {
+                        byCycle.getOrPut(c.key) { mutableListOf() }.add(r)
+                    }
+                    c = CycleMath.next(c)
+                    g++
+                }
+            } else {
+                val key = CycleMath.cycleFor(CycleMath.localDate(r.createdAt), startDay).key
+                byCycle.getOrPut(key) { mutableListOf() }.add(r)
+            }
         }
         val budgetMap = repo.allBudgets()
 
-        var floor: LocalDate? = allRecords.lastOrNull()?.let {
-            CycleMath.cycleFor(CycleMath.localDate(it.createdAt), startDay).start
+        var floor: LocalDate? = allRecords.lastOrNull()?.let { r ->
+            val from = r.spreadStart ?: CycleMath.localDate(r.createdAt)
+            CycleMath.cycleFor(from, startDay).start
         }
         budgetMap.keys.minOrNull()?.let { key ->
             runCatching { LocalDate.parse(key) }.getOrNull()?.let { d ->
                 if (floor == null || d.isBefore(floor)) floor = d
             }
         }
+        // 空账本时 floor 为 null，循环的退出条件会永远不成立，
+        // 结果跑满 guard 60 次，历史页显示「60 个周期」全是 ¥0。
+        // 兜底成当前周期，新用户只看到一行「本期」。
+        if (floor == null) floor = cycle.start
 
         val history = mutableListOf<CycleSummary>()
         var cursor = cycle
@@ -238,26 +291,29 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
             val rs = byCycle[cursor.key].orEmpty()
             val exp = rs.filter { it.kind == TxKind.EXPENSE }
             val inc = rs.filter { it.kind == TxKind.INCOME }
-            val expTotal = exp.sumOf { it.amountCents }
-            val incTotal = inc.sumOf { it.amountCents }
+            // 和支出页、周期详情页保持同一口径：分摊记录按重叠天数折算
+            fun inCycle(r: RecordItem) = r.amountIn(cursor.start, cursor.endExclusive)
+
+            val expTotal = exp.sumOf { inCycle(it) }
+            val incTotal = inc.sumOf { inCycle(it) }
             val top = exp.groupBy { it.categoryId }
-                .maxByOrNull { e -> e.value.sumOf { it.amountCents } }
+                .maxByOrNull { e -> e.value.sumOf { inCycle(it) } }
                 ?.value?.firstOrNull()
 
             history += CycleSummary(
                 cycle = cursor,
                 expenseCents = expTotal,
                 incomeCents = incTotal,
-                fixedCents = exp.filter { it.tag == ExpenseTag.FIXED }.sumOf { it.amountCents },
+                fixedCents = exp.filter { it.tag == ExpenseTag.FIXED }.sumOf { inCycle(it) },
                 variableCents = exp.filter { it.tag == ExpenseTag.VARIABLE }
-                    .sumOf { it.amountCents },
+                    .sumOf { inCycle(it) },
                 budgetCents = budgetMap[cursor.key] ?: repo.prefs.defaultBudgetCents,
                 count = rs.size,
                 topIcon = top?.categoryIcon ?: "Sparkle",
                 topName = top?.categoryName ?: "还没记账",
                 active = cursor.key == cycle.key
             )
-            if (floor != null && !cursor.start.isAfter(floor)) break
+            if (!cursor.start.isAfter(floor)) break
             cursor = CycleMath.previous(cursor)
             guard++
         }
@@ -269,6 +325,7 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
             usage = repo.categoryUsage(),
             cycle = cycle,
             startDay = startDay,
+            themeMode = repo.prefs.themeMode,
             budgetCents = budget,
             expenseRecords = expenses,
             expenseCents = expenseTotal,
@@ -399,18 +456,27 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
         onSaved: () -> Unit
     ) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                if (id == null) {
-                    repo.insertRecord(
-                        amountCents, categoryId, note, createdAt, kind, tag,
-                        spreadStart, spreadEnd
-                    )
-                } else {
-                    repo.updateRecord(
-                        id, amountCents, categoryId, note, createdAt, kind, tag,
-                        spreadStart, spreadEnd
-                    )
+            val error = runCatching {
+                withContext(Dispatchers.IO) {
+                    DbHelper.ensureSchema(getApplication())
+                    if (id == null) {
+                        repo.insertRecord(
+                            amountCents, categoryId, note, createdAt, kind, tag,
+                            spreadStart, spreadEnd
+                        )
+                    } else {
+                        repo.updateRecord(
+                            id, amountCents, categoryId, note, createdAt, kind, tag,
+                            spreadStart, spreadEnd
+                        )
+                    }
                 }
+            }.onFailure { Log.e(TAG, "saveRecord failed", it) }.exceptionOrNull()
+
+            if (error != null) {
+                // 写库失败不能让 App 闪退：留在当前页并把原因说出来
+                _state.update { it.copy(loadError = "这一笔没存上：" + shortReason(error)) }
+                return@launch
             }
             reload()
             onSaved()
@@ -419,7 +485,10 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteRecord(id: Long, onDeleted: () -> Unit) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repo.deleteRecord(id) }
+            val ok = runCatching {
+                withContext(Dispatchers.IO) { repo.deleteRecord(id) }
+            }.onFailure { Log.e(TAG, "deleteRecord failed", it) }.isSuccess
+            if (!ok) return@launch
             reload()
             onDeleted()
         }
@@ -437,12 +506,27 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
         onSaved: () -> Unit
     ) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                if (id == null) {
-                    repo.insertCategory(name, icon, color, kind, monthlyBudgetCents)
-                } else {
-                    repo.updateCategory(id, name, icon, color, monthlyBudgetCents)
+            val error = runCatching {
+                withContext(Dispatchers.IO) {
+                    // 旧库可能缺列（categories.icon 之类），写之前再补一次结构。
+                    // 启动时补过就只是一次原子判断，几乎零成本。
+                    DbHelper.ensureSchema(getApplication())
+
+                    if (id == null) {
+                        repo.insertCategory(name, icon, color, kind, monthlyBudgetCents)
+                    } else {
+                        repo.updateCategory(id, name, icon, color, monthlyBudgetCents)
+                    }
                 }
+            }.onFailure { Log.e(TAG, "saveCategory failed", it) }.exceptionOrNull()
+
+            if (error != null) {
+                // 以前这里静默 return，界面关掉对话框就什么都没发生，
+                // 用户只会觉得「点了没反应」。必须把原因说出来。
+                _state.update {
+                    it.copy(loadError = "分类没存上：" + shortReason(error))
+                }
+                return@launch
             }
             reload()
             onSaved()
@@ -451,7 +535,9 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteCategory(id: Long, onResult: (archived: Boolean, recordCount: Int) -> Unit) {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { repo.deleteCategory(id) }
+            val result = runCatching {
+                withContext(Dispatchers.IO) { repo.deleteCategory(id) }
+            }.onFailure { Log.e(TAG, "deleteCategory failed", it) }.getOrNull() ?: return@launch
             reload()
             onResult(result.archived, result.recordCount)
         }
@@ -469,9 +555,37 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- 设置 ----------
 
+    /**
+     * 改「每月几号开始新周期」。
+     *
+     * 预算、攒钱进度、固定支出勾选状态都是按周期键（起始日 / 扣款日）存的，
+     * 起始日一变，旧键就对不上了：手动设的预算会回落成默认值、
+     * 已勾的固定支出会变回未勾选（再勾一次就重复记账）。
+     *
+     * 所以换起始日前，先把这三张表里**属于当前周期**的记录搬到新键上。
+     */
     fun setCycleStartDay(day: Int) {
+        val oldStartDay = _state.value.startDay
+        val today = LocalDate.now()
+        val oldCycle = CycleMath.cycleFor(today, oldStartDay)
+        val newCycle = CycleMath.cycleFor(today, day)
+
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repo.prefs.cycleStartDay = day }
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    if (oldCycle.key != newCycle.key) {
+                        repo.remapCycleKeys(
+                            oldKey = oldCycle.key,
+                            newKey = newCycle.key,
+                            oldStart = oldCycle.start,
+                            newStart = newCycle.start,
+                            oldStartDay = oldStartDay,
+                            newStartDay = day
+                        )
+                    }
+                    repo.prefs.cycleStartDay = day
+                }
+            }.onFailure { Log.e(TAG, "setCycleStartDay failed", it) }
             reload()
         }
     }
@@ -491,6 +605,19 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 外观切换。写盘后立刻广播新状态，主题会即时重算，不用重启。 */
+    fun setThemeMode(mode: Int) {
+        _state.update { it.copy(themeMode = mode) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repo.prefs.themeMode = mode }
+        }
+    }
+
+    /** 关掉错误提示。 */
+    fun clearError() {
+        _state.update { it.copy(loadError = null) }
+    }
+
     // ---------- 固定支出 ----------
 
     fun saveFixed(
@@ -506,83 +633,163 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
         onSaved: () -> Unit
     ) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                if (id == null) {
-                    repo.insertFixedExpense(
-                        name, mode, iconKey, amountCents, categoryId, chargeDay, note
-                    )
-                } else {
-                    repo.updateFixedExpense(
-                        id, name, mode, iconKey, amountCents, categoryId, chargeDay, note, active
-                    )
+            val error = runCatching {
+                withContext(Dispatchers.IO) {
+                    DbHelper.ensureSchema(getApplication())
+                    val savedId = if (id == null) {
+                        repo.insertFixedExpense(
+                            name, mode, iconKey, amountCents, categoryId, chargeDay, note
+                        )
+                    } else {
+                        repo.updateFixedExpense(
+                            id, name, mode, iconKey, amountCents, categoryId, chargeDay, note, active
+                        )
+                        id
+                    }
+                    // 改了「参考金额」或「类型」之后，本月待扣要跟着变。
+                    // 否则老的本月记录（fixed_paid.actual_cents）会一直压住新金额，
+                    // 用户看到的就是「金额改了，待扣不动」。
+                    syncPendingAmount(savedId, amountCents, chargeDay)
                 }
+            }.onFailure { Log.e(TAG, "saveFixed failed", it) }.exceptionOrNull()
+
+            if (error != null) {
+                _state.update { it.copy(loadError = "固定支出没存上：" + shortReason(error)) }
+                return@launch
             }
             reload()
             onSaved()
         }
     }
 
+    /**
+     * 保存固定支出后，把「本月这一笔」对齐到新的金额。
+     *
+     * 三种情况分开处理：
+     *  - 本月还没处理 → 只更新状态里的实际金额，待扣立刻跟着变；
+     *  - 本月已经勾了「已扣」→ 待扣本来就不含它，但**已经记下的那笔账**
+     *    也要改成新金额，否则界面上哪里都不动，用户以为没生效；
+     *  - 本月已跳过 → 不动。
+     */
+    private fun syncPendingAmount(fixedId: Long, amountCents: Long, chargeDay: Int) {
+        val startDay = repo.prefs.cycleStartDay
+        val cycle = CycleMath.cycleFor(LocalDate.now(), startDay)
+        val key = CycleMath.chargeDateIn(cycle, chargeDay).toString()
+        val status = repo.allFixedStatuses()["$fixedId|$key"] ?: return
+
+        when {
+            status.skipped -> Unit
+
+            status.paid -> {
+                // 已记的那笔账要跟着改
+                val record = repo.recordForFixed(fixedId, key)
+                    ?: repo.allRecords().firstOrNull {
+                        it.fixedId == fixedId && it.fixedPeriod == key
+                    }
+                if (record != null && record.amountCents != amountCents) {
+                    repo.updateRecord(
+                        record.id, amountCents, record.categoryId, record.note,
+                        record.createdAt, record.kind, record.tag,
+                        record.spreadStart, record.spreadEnd
+                    )
+                }
+                repo.putFixedStatus(
+                    fixedId, key, paid = true, skipped = false,
+                    actualCents = amountCents, spreadNote = status.spreadNote
+                )
+            }
+
+            else -> repo.putFixedStatus(
+                fixedId, key, paid = false, skipped = false,
+                actualCents = amountCents, spreadNote = status.spreadNote
+            )
+        }
+    }
+
     /** 勾选/取消：勾上就在扣款日记一笔，取消就删掉。 */
     fun toggleFixedPaid(item: FixedItem) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                val key = item.chargeDate.toString()
-                if (item.paid) {
-                    repo.putFixedStatus(
-                        item.fixed.id, key, paid = false, skipped = false,
-                        actualCents = item.actualCents, spreadNote = item.spreadHint
-                    )
-                    repo.allRecords()
-                        .firstOrNull { matchesFixed(item, it) }
-                        ?.let { repo.deleteRecord(it.id) }
-                } else {
-                    val amount = item.actualCents
-                    repo.putFixedStatus(
-                        item.fixed.id, key, paid = true, skipped = false,
-                        actualCents = amount, spreadNote = item.spreadHint
-                    )
-                    if (amount > 0 && repo.allRecords().none { matchesFixed(item, it) }) {
-                        val millis = CycleMath.startMillis(item.chargeDate) + 9 * 3_600_000L
-                        repo.insertRecord(
-                            amountCents = amount,
-                            categoryId = item.fixed.categoryId,
-                            note = item.fixed.name,
-                            createdAt = millis,
-                            kind = TxKind.EXPENSE,
-                            tag = ExpenseTag.FIXED
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val key = item.chargeDate.toString()
+                    if (item.paid) {
+                        repo.putFixedStatus(
+                            item.fixed.id, key, paid = false, skipped = false,
+                            actualCents = item.actualCents, spreadNote = item.spreadHint
                         )
+                        repo.allRecords()
+                            .firstOrNull { matchesFixed(item, it) }
+                            ?.let { repo.deleteRecord(it.id) }
+                    } else {
+                        val amount = item.actualCents
+                        repo.putFixedStatus(
+                            item.fixed.id, key, paid = true, skipped = false,
+                            actualCents = amount, spreadNote = item.spreadHint
+                        )
+                        if (amount > 0 && repo.allRecords().none { matchesFixed(item, it) }) {
+                            val millis = CycleMath.startMillis(item.chargeDate) + 9 * 3_600_000L
+                            repo.insertRecord(
+                                amountCents = amount,
+                                categoryId = item.fixed.categoryId,
+                                note = item.fixed.name,
+                                createdAt = millis,
+                                kind = TxKind.EXPENSE,
+                                tag = ExpenseTag.FIXED,
+                                fixedId = item.fixed.id,
+                                fixedPeriod = key
+                            )
+                        }
                     }
                 }
-            }
+            }.onFailure { Log.e(TAG, "toggleFixedPaid failed", it) }
             reload()
         }
     }
 
+    /**
+     * 这条账是不是某条固定支出在某个扣款日生成的。
+     *
+     * 优先用 `fixed_id + fixed_period` 精确匹配；老账目没有这两个字段，
+     * 才回退到「备注 + 金额 + 日期」的猜测（并且只当作兜底）。
+     */
     private fun matchesFixed(item: FixedItem, record: RecordItem): Boolean {
+        val key = item.chargeDate.toString()
+        if (record.fixedId != null) {
+            return record.fixedId == item.fixed.id && record.fixedPeriod == key
+        }
         val date = CycleMath.localDate(record.createdAt)
         return record.note == item.fixed.name &&
             record.amountCents == item.actualCents &&
             date == item.chargeDate
     }
 
+    /** 把异常压成一句人话，别把整条 SQL 甩给用户。 */
+    private fun shortReason(t: Throwable): String {
+        val msg = t.message?.trim().orEmpty()
+        if (msg.isEmpty()) return t::class.java.simpleName
+        return msg.lineSequence().first().take(64)
+    }
+
     /** 浮动项：本月改成别的金额，顺带更新已记的账。 */
     fun setFixedActual(item: FixedItem, cents: Long) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                val key = item.chargeDate.toString()
-                repo.putFixedStatus(
-                    item.fixed.id, key, paid = item.paid, skipped = false,
-                    actualCents = cents, spreadNote = item.spreadHint
-                )
-                if (item.paid) {
-                    repo.allRecords().firstOrNull { matchesFixed(item, it) }?.let { old ->
-                        repo.updateRecord(
-                            old.id, cents, old.categoryId, old.note, old.createdAt,
-                            old.kind, old.tag, old.spreadStart, old.spreadEnd
-                        )
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val key = item.chargeDate.toString()
+                    repo.putFixedStatus(
+                        item.fixed.id, key, paid = item.paid, skipped = false,
+                        actualCents = cents, spreadNote = item.spreadHint
+                    )
+                    if (item.paid) {
+                        repo.allRecords().firstOrNull { matchesFixed(item, it) }?.let { old ->
+                            repo.updateRecord(
+                                old.id, cents, old.categoryId, old.note, old.createdAt,
+                                old.kind, old.tag, old.spreadStart, old.spreadEnd
+                            )
+                        }
                     }
                 }
-            }
+            }.onFailure { Log.e(TAG, "setFixedActual failed", it) }
             reload()
         }
     }
@@ -590,24 +797,113 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
     /** 本月不发生。 */
     fun skipFixed(item: FixedItem, skipped: Boolean) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                val key = item.chargeDate.toString()
-                if (skipped) {
-                    repo.allRecords().firstOrNull { matchesFixed(item, it) }
-                        ?.let { repo.deleteRecord(it.id) }
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val key = item.chargeDate.toString()
+                    if (skipped) {
+                        repo.allRecords().firstOrNull { matchesFixed(item, it) }
+                            ?.let { repo.deleteRecord(it.id) }
+                    }
+                    // 关键：跳过时把**当前实际金额**存住，恢复时再原样写回。
+                    // 以前这里写的是 item.actualCents，而 skipped 状态下它已经被
+                    // 置成 0（见 buildFixedItems），于是「跳过 → 恢复」会把
+                    // 用户改过的 3000 冲成参考值 2000，甚至 0。
+                    val keepCents = if (item.skipped && !skipped) {
+                        // 正在恢复：库里的真实值读回来
+                        repo.allFixedStatuses()["${item.fixed.id}|$key"]?.actualCents
+                            ?: item.actualCents
+                    } else {
+                        item.actualCents
+                    }
+                    repo.putFixedStatus(
+                        item.fixed.id, key, paid = false, skipped = skipped,
+                        actualCents = keepCents, spreadNote = item.spreadHint
+                    )
                 }
-                repo.putFixedStatus(
-                    item.fixed.id, key, paid = false, skipped = skipped,
-                    actualCents = item.actualCents, spreadNote = item.spreadHint
-                )
-            }
+            }.onFailure { Log.e(TAG, "skipFixed failed", it) }
             reload()
         }
     }
 
-    fun deleteFixed(id: Long, onDone: () -> Unit) {
+    /**
+     * 「按量缴费」登记一次交费。
+     *
+     * 做两件事：
+     *  1. 写一条带 spread 区间的账（分摊到覆盖的每个周期）；
+     *  2. 把**本期所属的那次扣款**标成已处理，并记下本期应分摊的金额。
+     *
+     * 只做第 1 步的话，固定支出页永远显示 ¥0、待处理数不减，
+     * 用户还能在首页再勾一次「标记已扣」，于是同一笔钱记两遍。
+     */
+    fun saveMeteredPayment(
+        fixed: FixedExpense,
+        amountCents: Long,
+        start: LocalDate,
+        endExclusive: LocalDate,
+        note: String,
+        onSaved: () -> Unit
+    ) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repo.deleteFixedExpense(id) }
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    repo.insertRecord(
+                        amountCents = amountCents,
+                        categoryId = fixed.categoryId,
+                        note = note,
+                        createdAt = CycleMath.startMillis(start) + 9 * 3_600_000L,
+                        kind = TxKind.EXPENSE,
+                        tag = ExpenseTag.FIXED,
+                        spreadStart = start,
+                        spreadEnd = endExclusive,
+                        // 记到第一个覆盖到的周期上，方便精确回溯
+                        fixedId = fixed.id,
+                        fixedPeriod = CycleMath
+                            .chargeDateIn(CycleMath.cycleFor(start, repo.prefs.cycleStartDay), fixed.chargeDay)
+                            .toString()
+                    )
+
+                    // 本次缴费覆盖到的每个周期，都把对应的固定支出标记为已处理，
+                    // 金额写「该周期实际分摊到的钱」。
+                    val cycleStartDay = repo.prefs.cycleStartDay
+                    val totalDays = ChronoUnit.DAYS.between(start, endExclusive)
+                        .coerceAtLeast(1)
+                    var cursor = CycleMath.cycleFor(start, cycleStartDay)
+                    var guard = 0
+                    while (guard < 24 && cursor.start.isBefore(endExclusive)) {
+                        val overlapStart = maxOf(cursor.start, start)
+                        val overlapEnd = minOf(cursor.endExclusive, endExclusive)
+                        val overlapDays = ChronoUnit.DAYS.between(overlapStart, overlapEnd)
+                        if (overlapDays > 0) {
+                            val share = amountCents * overlapDays / totalDays
+                            val chargeDate = CycleMath.chargeDateIn(cursor, fixed.chargeDay)
+                            repo.putFixedStatus(
+                                fixed.id,
+                                chargeDate.toString(),
+                                paid = true,
+                                skipped = false,
+                                actualCents = share,
+                                spreadNote = CycleMath.spreadLabel(start, endExclusive)
+                            )
+                        }
+                        cursor = CycleMath.next(cursor)
+                        guard++
+                    }
+                }
+            }.onFailure { Log.e(TAG, "saveMeteredPayment failed", it) }.isSuccess
+            if (!ok) {
+                _state.update { it.copy(loadError = "这次缴费没记上，请再试一次") }
+                return@launch
+            }
+            reload()
+            onSaved()
+        }
+    }
+
+    fun deleteFixed(id: Long, onDone: () -> Unit) {        viewModelScope.launch {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) { repo.deleteFixedExpense(id) }
+            }.onFailure { Log.e(TAG, "deleteFixed failed", it) }.isSuccess
+            if (!ok) return@launch
             reload()
             onDone()
         }
@@ -627,12 +923,20 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
         onSaved: () -> Unit
     ) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                if (id == null) {
-                    repo.insertSavingsGoal(name, targetCents)
-                } else {
-                    repo.updateSavingsGoal(id, name, targetCents, active)
+            val error = runCatching {
+                withContext(Dispatchers.IO) {
+                    DbHelper.ensureSchema(getApplication())
+                    if (id == null) {
+                        repo.insertSavingsGoal(name, targetCents)
+                    } else {
+                        repo.updateSavingsGoal(id, name, targetCents, active)
+                    }
                 }
+            }.onFailure { Log.e(TAG, "saveSavingsGoal failed", it) }.exceptionOrNull()
+
+            if (error != null) {
+                _state.update { it.copy(loadError = "攒钱计划没存上：" + shortReason(error)) }
+                return@launch
             }
             reload()
             onSaved()
@@ -641,7 +945,10 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteSavingsGoal(id: Long, onDone: () -> Unit) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repo.deleteSavingsGoal(id) }
+            val ok = runCatching {
+                withContext(Dispatchers.IO) { repo.deleteSavingsGoal(id) }
+            }.onFailure { Log.e(TAG, "deleteSavingsGoal failed", it) }.isSuccess
+            if (!ok) return@launch
             reload()
             onDone()
         }
@@ -650,10 +957,16 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
     fun setSavingsSaved(goalId: Long, cents: Long) {
         val key = _state.value.cycle.key
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repo.setSavingsProgress(goalId, key, cents) }
+            runCatching {
+                withContext(Dispatchers.IO) { repo.setSavingsProgress(goalId, key, cents) }
+            }.onFailure { Log.e(TAG, "setSavingsSaved failed", it) }
             reload()
         }
     }
 
     fun cycleStartDayNow(): Int = repo.prefs.cycleStartDay
+
+    companion object {
+        private const val TAG = "LedgerVM"
+    }
 }

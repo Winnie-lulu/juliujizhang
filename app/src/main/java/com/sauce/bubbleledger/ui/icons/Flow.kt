@@ -17,13 +17,15 @@ import androidx.compose.ui.unit.dp
 import com.sauce.bubbleledger.R
 
 /**
- * 品牌麦穗标识。
+ * 品牌标识：**「丰」**。
  *
- * 直接使用 Tabler Icons 的 `wheat`（MIT, Pawel Kuna）矢量图，
- * 与 App 内其他线稿图标同源，粗细、圆角、网格完全一致。
+ * 字形本身就是麦穗垂穗的象形——横画是麦行，竖画是麦茎，
+ * 意思又正好对上「丰收 / 丰年」，和「麦穗记账」互为注解。
  *
- * 之前用 Canvas 手绘的版本在小尺寸下会走形（缩成一根斜杠），
- * 换用现成矢量后 16dp 也清晰。
+ * 为什么不用麦穗线稿或谷仓：
+ *  - 麦穗线稿在 16dp 会糊成几根细线；
+ *  - 谷仓的屋顶 + 门 + 侧墙在三四个像素里会变成黑块；
+ *  - 「丰」只有 4 笔，结构极简，缩到 14dp 仍认得出。
  */
 @Composable
 fun WheatMark(
@@ -32,7 +34,7 @@ fun WheatMark(
     modifier: Modifier = Modifier
 ) {
     Image(
-        painter = painterResource(R.drawable.ic_wheat_brand),
+        painter = painterResource(R.drawable.ic_brand_feng),
         contentDescription = "麦穗记账",
         modifier = modifier.size(size),
         colorFilter = ColorFilter.tint(color)

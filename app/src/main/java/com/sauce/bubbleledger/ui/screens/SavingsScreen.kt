@@ -63,6 +63,7 @@ import com.sauce.bubbleledger.ui.theme.Space
 import com.sauce.bubbleledger.ui.theme.blockShape
 import com.sauce.bubbleledger.ui.theme.pillShape
 import com.sauce.bubbleledger.ui.theme.sheetShape
+import androidx.compose.ui.text.input.TextFieldValue
 
 /**
  * 攒钱计划：水位杯表达进度。
@@ -528,13 +529,13 @@ fun SavingsEditScreen(
     onBack: () -> Unit
 ) {
     val c = Craft.colors
-    var name by remember { mutableStateOf(initialName) }
+    var name by remember { mutableStateOf(TextFieldValue(initialName)) }
     var target by remember {
         mutableStateOf(
             if (initialTargetCents > 0) Money.plain(initialTargetCents).replace(",", "") else ""
         )
     }
-    val canSave = name.isNotBlank() && (Money.parseInput(target) ?: 0L) > 0
+    val canSave = name.text.isNotBlank() && (Money.parseInput(target) ?: 0L) > 0
 
     Column(modifier = Modifier.fillMaxSize().background(c.paper)) {
         CraftTopBar(
@@ -547,7 +548,7 @@ fun SavingsEditScreen(
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = name,
-                onValueChange = { if (it.length <= 16) name = it },
+                onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(
@@ -613,7 +614,7 @@ fun SavingsEditScreen(
                         .clip(pillShape())
                         .background(if (canSave) c.ink else c.line)
                         .clickable(enabled = canSave) {
-                            onSave(name.trim(), Money.parseInput(target) ?: 0L, true)
+                            onSave(name.text.take(20).trim(), Money.parseInput(target) ?: 0L, true)
                         },
                     contentAlignment = Alignment.Center
                 ) {

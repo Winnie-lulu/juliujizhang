@@ -51,9 +51,13 @@ import com.sauce.bubbleledger.ui.components.TopBar
 import com.sauce.bubbleledger.ui.icons.Doodle
 import com.sauce.bubbleledger.ui.icons.DoodleIcon
 import com.sauce.bubbleledger.ui.icons.iconForCategory
+import com.sauce.bubbleledger.ui.theme.Craft
+import com.sauce.bubbleledger.ui.theme.HandFont
 import com.sauce.bubbleledger.ui.theme.Ink
+import com.sauce.bubbleledger.ui.theme.MoneyStyle
 import java.time.LocalDate
 import java.util.Calendar
+import androidx.compose.ui.text.input.TextFieldValue
 
 @Composable
 fun AddRecordScreen(
@@ -67,7 +71,9 @@ fun AddRecordScreen(
 
     var kind by rememberSaveable { mutableStateOf(initialKind) }
     var amountText by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
     var categoryId by rememberSaveable { mutableStateOf(0L) }
     var dateMillis by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
     var tag by rememberSaveable { mutableStateOf(ExpenseTag.VARIABLE) }
@@ -75,26 +81,42 @@ fun AddRecordScreen(
     var showDelete by remember { mutableStateOf(false) }
     var showNoteDialog by remember { mutableStateOf(false) }
 
+    // 分摊区间：编辑一条「按量缴费」的账时，必须原样带回去。
+    // 以前这里没有回填，保存时又硬写 null，等于把 300 元的三个月电费
+    // 改成「本月一次性支出 300」，后面两个月全没了。
+    var spreadStartMillis by rememberSaveable { mutableStateOf<Long?>(null) }
+    var spreadEndMillis by rememberSaveable { mutableStateOf<Long?>(null) }
+
     val categories = state.categoriesFor(kind)
 
     LaunchedEffect(recordId) {
         if (recordId != null && !loaded) {
             vm.loadRecord(recordId)?.let { record ->
                 amountText = formatAmountForEdit(record.amountCents)
-                note = record.note
+                note = TextFieldValue(record.note)
                 categoryId = record.categoryId
                 dateMillis = record.createdAt
                 kind = record.kind
                 tag = record.tag
+                record.spreadStart?.let {
+                    spreadStartMillis = CycleMath.startMillis(it)
+                }
+                record.spreadEnd?.let {
+                    spreadEndMillis = CycleMath.startMillis(it)
+                }
             }
             loaded = true
         }
     }
 
-    // 切换收入/支出后，分类要跟着换
+    // 切换收入/支出后，分类要跟着换。
+    // 但**编辑已有记录时不能自动改**：原分类若已被归档，用户会看到
+    // 分类静默跳到第一个，然后在不知情的情况下改掉这笔账的分类。
     LaunchedEffect(kind, categories) {
         if (loaded && categories.none { it.id == categoryId }) {
-            categoryId = categories.firstOrNull()?.id ?: 0L
+            if (recordId == null) {
+                categoryId = categories.firstOrNull()?.id ?: 0L
+            }
         }
     }
 
@@ -157,7 +179,7 @@ fun AddRecordScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Ink.Card)
+                    .background(Ink.PaperDeep)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
@@ -189,9 +211,7 @@ fun AddRecordScreen(
                 Text(
                     text = amountText.ifEmpty { "0.00" },
                     color = if (amountText.isEmpty()) Ink.Tertiary else Ink.Primary,
-                    fontSize = 42.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1.2).sp,
+                    style = MoneyStyle.copy(fontSize = 44.sp),
                     maxLines = 1
                 )
             }
@@ -273,7 +293,7 @@ fun AddRecordScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Ink.Card)
+                    .background(Ink.PaperDeep)
                     .border(1.dp, Ink.Line, RoundedCornerShape(14.dp))
                     .clickable { showNoteDialog = true }
                     .padding(horizontal = 13.dp, vertical = 12.dp),
@@ -282,20 +302,20 @@ fun AddRecordScreen(
                 DoodleIcon(Doodle.Edit, size = 13.dp, color = Ink.Tertiary)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = note.ifBlank { "备注（可选）" },
-                    color = if (note.isBlank()) Ink.Tertiary else Ink.Primary,
+                    text = note.text.ifBlank { "备注（可选）" },
+                    color = if (note.text.isBlank()) Ink.Tertiary else Ink.Primary,
                     fontSize = 12.sp,
                     maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
-                if (note.isNotBlank()) {
+                if (note.text.isNotBlank()) {
                     Text(
                         text = "清空",
                         color = Ink.Secondary,
                         fontSize = 10.sp,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .clickable { note = "" }
+                            .clickable { note = TextFieldValue("") }
                             .padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
@@ -342,12 +362,13 @@ fun AddRecordScreen(
                         id = recordId,
                         amountCents = cents,
                         categoryId = categoryId,
-                        note = note.trim(),
+                        note = note.text.take(60).trim(),
                         createdAt = dateMillis,
                         kind = kind,
                         tag = if (kind == TxKind.INCOME) ExpenseTag.VARIABLE else tag,
-                        spreadStart = null,
-                        spreadEnd = null,
+                        // 分摊区间原样回传：编辑按量缴费的账不能把它抹成一次性支出
+                        spreadStart = spreadStartMillis?.let { CycleMath.localDate(it) },
+                        spreadEnd = spreadEndMillis?.let { CycleMath.localDate(it) },
                         onSaved = onBack
                     )
                 },
@@ -359,10 +380,10 @@ fun AddRecordScreen(
 
     if (showNoteDialog) {
         NoteDialog(
-            initial = note,
+            initial = note.text,
             onDismiss = { showNoteDialog = false },
             onConfirm = { value ->
-                note = value
+                note = TextFieldValue(value)
                 showNoteDialog = false
             }
         )
@@ -388,13 +409,13 @@ private fun KindTab(text: String, selected: Boolean, modifier: Modifier = Modifi
         modifier = modifier
             .height(34.dp)
             .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Ink.Primary else Color.Transparent)
+            .background(if (selected) Craft.colors.mustard else Color.Transparent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = if (selected) Color.White else Ink.Secondary,
+            color = if (selected) Craft.colors.ink else Ink.Secondary,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
@@ -481,19 +502,19 @@ private fun CategoryTile(
             modifier = Modifier
                 .size(46.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (selected) Ink.Primary else Ink.PaperDeep),
+                .background(if (selected) Craft.colors.mustard else Ink.PaperDeep),
             contentAlignment = Alignment.Center
         ) {
             DoodleIcon(
                 icon = icon,
                 size = 21.dp,
-                color = if (selected) Color.White else Ink.Secondary
+                color = if (selected) Craft.colors.ink else Ink.Secondary
             )
         }
         Spacer(Modifier.height(4.dp))
         Text(
             text = category.name,
-            color = if (selected) Ink.Primary else Ink.Secondary,
+            color = if (selected) Craft.colors.ink else Ink.Secondary,
             fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1
@@ -526,7 +547,8 @@ private fun KeypadKey(
             Text(
                 text = label,
                 color = Ink.Primary,
-                fontSize = 19.sp,
+                fontFamily = HandFont,
+                fontSize = 21.sp,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -539,18 +561,24 @@ private fun NoteDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    var text by remember { mutableStateOf(initial) }
+    var text by remember { mutableStateOf(TextFieldValue(initial)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Ink.Card,
         shape = RoundedCornerShape(22.dp),
         title = {
-            Text(text = "备注", color = Ink.Primary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = "备注",
+                color = Ink.Primary,
+                fontFamily = HandFont,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium
+            )
         },
         text = {
             OutlinedTextField(
                 value = text,
-                onValueChange = { if (it.length <= 40) text = it },
+                onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 placeholder = {
@@ -567,7 +595,7 @@ private fun NoteDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(text.trim()) }) {
+            TextButton(onClick = { onConfirm(text.text.take(60).trim()) }) {
                 Text(text = "好", color = Ink.Primary, fontWeight = FontWeight.Bold)
             }
         },

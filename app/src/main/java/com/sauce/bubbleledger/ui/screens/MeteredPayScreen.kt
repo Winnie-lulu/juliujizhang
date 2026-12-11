@@ -50,9 +50,11 @@ import com.sauce.bubbleledger.ui.components.PrimaryButton
 import com.sauce.bubbleledger.ui.components.TopBar
 import com.sauce.bubbleledger.ui.icons.Doodle
 import com.sauce.bubbleledger.ui.icons.DoodleIcon
+import com.sauce.bubbleledger.ui.theme.Craft
 import com.sauce.bubbleledger.ui.theme.Ink
 import java.time.LocalDate
 import java.util.Calendar
+import androidx.compose.ui.text.input.TextFieldValue
 
 /**
  * 「按量缴费」交费登记：填这次交了多少 + 这笔钱管到哪天，
@@ -69,7 +71,9 @@ fun MeteredPayScreen(
     var amountText by rememberSaveable { mutableStateOf("") }
     var startDate by rememberSaveable { mutableStateOf(today) }
     var months by rememberSaveable { mutableStateOf(3) }
-    var note by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
 
     val endExclusive = startDate.plusMonths(months.toLong())
     val cents = Money.parseInput(amountText)
@@ -150,7 +154,9 @@ fun MeteredPayScreen(
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(11.dp))
-                                .background(if (selected) Ink.Primary else Ink.Card)
+                                .background(
+                                    if (selected) Craft.colors.mustard else Craft.colors.card
+                                )
                                 .then(
                                     if (selected) Modifier
                                     else Modifier.border(1.dp, Ink.Line, RoundedCornerShape(11.dp))
@@ -160,7 +166,7 @@ fun MeteredPayScreen(
                         ) {
                             Text(
                                 text = "${m}月",
-                                color = if (selected) Color.White else Ink.Secondary,
+                                color = if (selected) Craft.colors.ink else Ink.Secondary,
                                 fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                             )
@@ -172,7 +178,7 @@ fun MeteredPayScreen(
             FieldBlock("备注（可选）") {
                 OutlinedTextField(
                     value = note,
-                    onValueChange = { if (it.length <= 30) note = it },
+                    onValueChange = { note = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text("11-12 月电费", color = Ink.Tertiary, fontSize = 13.sp) },
@@ -187,13 +193,13 @@ fun MeteredPayScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Ink.SkySoft)
+                        .background(Craft.colors.mustardSoft)
                         .padding(14.dp)
                 ) {
                     Column {
                         Text(
                             text = "分摊预览",
-                            color = Ink.Sky,
+                            color = Craft.colors.rustDeep,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -245,16 +251,15 @@ fun MeteredPayScreen(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     val amount = Money.parseInput(amountText) ?: return@PrimaryButton
-                    vm.saveRecord(
-                        id = null,
+                    // 登记缴费除了写一条分摊账，还要把「本期这一笔」记成已处理，
+                    // 否则固定支出页永远显示 ¥0、待处理数不减，
+                    // 用户还可能再点一次「标记已扣」重复记账。
+                    vm.saveMeteredPayment(
+                        fixed = fixed,
                         amountCents = amount,
-                        categoryId = fixed.categoryId,
-                        note = note.ifBlank { fixed.name },
-                        createdAt = CycleMath.startMillis(startDate) + 9 * 3_600_000L,
-                        kind = TxKind.EXPENSE,
-                        tag = ExpenseTag.FIXED,
-                        spreadStart = startDate,
-                        spreadEnd = endExclusive,
+                        start = startDate,
+                        endExclusive = endExclusive,
+                        note = note.text.take(40).ifBlank { fixed.name },
                         onSaved = onBack
                     )
                 }
@@ -279,9 +284,9 @@ private fun FieldBlock(label: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun outlineColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Ink.Primary,
-    unfocusedBorderColor = Ink.Line,
-    focusedContainerColor = Ink.Card,
-    unfocusedContainerColor = Ink.Card,
-    cursorColor = Ink.Primary
+    focusedBorderColor = Craft.colors.mustard,
+    unfocusedBorderColor = Craft.colors.line,
+    focusedContainerColor = Craft.colors.card,
+    unfocusedContainerColor = Craft.colors.card,
+    cursorColor = Craft.colors.rust
 )

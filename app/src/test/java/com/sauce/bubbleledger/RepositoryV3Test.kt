@@ -30,6 +30,7 @@ class RepositoryV3Test {
     fun setUp() {
         val app = RuntimeEnvironment.getApplication()
         app.deleteDatabase("bubble_ledger.db")
+        com.sauce.bubbleledger.data.DbHelper.resetForTests()
         repo = LedgerRepository(app)
     }
 

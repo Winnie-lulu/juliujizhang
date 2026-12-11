@@ -32,9 +32,9 @@ class ScreenShotTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun launch(): LedgerViewModel {
+    private fun launch(themeMode: Int = com.sauce.bubbleledger.data.Prefs.THEME_LIGHT): LedgerViewModel {
         val vm = LedgerViewModel(compose.activity.application)
-        compose.setContent { BubbleTheme { AppRoot(vm) } }
+        compose.setContent { BubbleTheme(themeMode = themeMode) { AppRoot(vm) } }
         compose.waitForIdle()
         compose.waitUntil(20_000) { !vm.state.value.loading }
         compose.waitForIdle()
@@ -67,6 +67,7 @@ class ScreenShotTest {
     private fun seed() {
         val app = RuntimeEnvironment.getApplication()
         app.deleteDatabase("bubble_ledger.db")
+        com.sauce.bubbleledger.data.DbHelper.resetForTests()
         val repo = LedgerRepository(app)
         repo.prefs.defaultBudgetCents = 800000
 
@@ -219,5 +220,22 @@ class ScreenShotTest {
         vm.open(Route.Settings)
         compose.waitForIdle()
         capture("31-settings")
+    }
+
+    /** 夜间模式：确认是暖褐纸底，不是纯黑。 */
+    @Test
+    fun darkExpense() {
+        seed()
+        launch(com.sauce.bubbleledger.data.Prefs.THEME_DARK)
+        capture("40-dark-expense")
+    }
+
+    @Test
+    fun darkSettings() {
+        seed()
+        val vm = launch(com.sauce.bubbleledger.data.Prefs.THEME_DARK)
+        vm.open(Route.Settings)
+        compose.waitForIdle()
+        capture("41-dark-settings")
     }
 }

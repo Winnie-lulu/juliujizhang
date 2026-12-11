@@ -60,7 +60,55 @@ class LedgerRepository(context: Context) {
             put("kind", kind.ordinal)
             put("monthly_budget_cents", monthlyBudgetCents.coerceAtLeast(0L))
         }
+        fillRequiredColumns(db, "categories", values)
         return db.insertOrThrow("categories", null, values)
+    }
+
+    /**
+     * 给「老库里多出来的 NOT NULL 列」补一个占位值。
+     *
+     * vivo 上那个库是早期原型建的，`categories` 表里有一列 `emoji TEXT NOT NULL`
+     * 且没有默认值。我们插入时不知道这一列，SQLite 直接拒绝：
+     * `NOT NULL constraint failed: categories.emoji`。
+     *
+     * 补列（ALTER TABLE ADD COLUMN）解决不了这种「多出来的列」，
+     * 所以插入前扫一遍表结构，凡是「非空、无默认值、又没给值」的列，
+     * 按类型塞一个空值进去。这样任何年代的旧库都能写。
+     */
+    private fun fillRequiredColumns(
+        db: SQLiteDatabase,
+        table: String,
+        values: ContentValues
+    ) {
+        runCatching {
+            data class Col(val name: String, val type: String, val required: Boolean)
+
+            val cols = db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        val name = c.getString(1) ?: continue
+                        val type = c.getString(2) ?: ""
+                        val notNull = c.getInt(3) == 1
+                        val hasDefault = !c.isNull(4)
+                        val isPk = c.getInt(5) != 0
+                        add(Col(name, type, notNull && !hasDefault && !isPk))
+                    }
+                }
+            }
+
+            cols.forEach { col ->
+                if (!col.required) return@forEach
+                if (values.containsKey(col.name)) return@forEach
+                val t = col.type.uppercase()
+                when {
+                    t.contains("INT") -> values.put(col.name, 0L)
+                    t.contains("REAL") || t.contains("FLOA") || t.contains("DOUB") ->
+                        values.put(col.name, 0.0)
+                    t.contains("BLOB") -> values.put(col.name, ByteArray(0))
+                    else -> values.put(col.name, "")
+                }
+            }
+        }
     }
 
     fun updateCategory(
@@ -90,7 +138,16 @@ class LedgerRepository(context: Context) {
             arrayOf(id.toString())
         ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
-        return if (count == 0) {
+        // 还有固定支出挂着这个分类时，一律改成归档而不是真删，
+        // 否则那些固定支出会指向一个不存在的分类：
+        // 之后勾选它们，账目显示「已删除」并配一个默认色，
+        // 统计里还会多出一个无名分类。
+        val fixedRefs = db.rawQuery(
+            "SELECT COUNT(*) FROM fixed_expenses WHERE category_id = ?",
+            arrayOf(id.toString())
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+        return if (count == 0 && fixedRefs == 0) {
             db.delete("categories", "id = ?", arrayOf(id.toString()))
             CategoryDeleteResult(deleted = true, archived = false, recordCount = 0)
         } else {
@@ -162,7 +219,9 @@ class LedgerRepository(context: Context) {
         kind: TxKind,
         tag: ExpenseTag = ExpenseTag.VARIABLE,
         spreadStart: LocalDate? = null,
-        spreadEnd: LocalDate? = null
+        spreadEnd: LocalDate? = null,
+        fixedId: Long? = null,
+        fixedPeriod: String? = null
     ): Long {
         val values = ContentValues().apply {
             put("amount_cents", amountCents)
@@ -173,8 +232,31 @@ class LedgerRepository(context: Context) {
             put("tag", tag.ordinal)
             if (spreadStart != null) put("spread_start", CycleMath.startMillis(spreadStart))
             if (spreadEnd != null) put("spread_end", CycleMath.startMillis(spreadEnd))
+            if (fixedId != null) put("fixed_id", fixedId)
+            if (fixedPeriod != null) put("fixed_period", fixedPeriod)
         }
-        return helper.writable.insertOrThrow("records", null, values)
+        val db = helper.writable
+        // 老库可能多出 NOT NULL 列，插入前补占位值
+        fillRequiredColumns(db, "records", values)
+
+        // 固定支出生成的账有唯一索引 (fixed_id, fixed_period)：
+        // 连点「标记已扣」时后到的那几条直接忽略，不再抛异常、也不会重复记账。
+        return if (fixedId != null && fixedPeriod != null) {
+            db.insertWithOnConflict(
+                "records", null, values, SQLiteDatabase.CONFLICT_IGNORE
+            )
+        } else {
+            db.insertOrThrow("records", null, values)
+        }
+    }
+
+    /** 找出某条固定支出在某个扣款日生成的那笔账。 */
+    fun recordForFixed(fixedId: Long, periodKey: String): RecordItem? {
+        val sql = recordQuery("r.fixed_id = $fixedId AND r.fixed_period = '$periodKey'") +
+            " LIMIT 1"
+        return helper.readable.rawQuery(sql, null).use {
+            if (it.moveToFirst()) it.toRecord() else null
+        }
     }
 
     fun updateRecord(
@@ -218,6 +300,78 @@ class LedgerRepository(context: Context) {
             arrayOf(cycleKey)
         ).use { if (it.moveToFirst()) it.getLong(0) else null }
 
+    /**
+     * 换「周期起始日」时，把按周期键存的数据搬到新键上。
+     *
+     * 受影响的三张表：
+     *  - `budgets.cycle_key`：手动设的周期预算
+     *  - `savings_progress.cycle_key`：本周期攒了多少
+     *  - `fixed_paid.period_key`：固定支出的勾选状态（键是扣款日）
+     *
+     * 只搬「当前周期」这一份，历史周期保持原样（历史本来就按旧口径记的）。
+     */
+    fun remapCycleKeys(
+        oldKey: String,
+        newKey: String,
+        oldStart: LocalDate,
+        newStart: LocalDate,
+        oldStartDay: Int,
+        newStartDay: Int
+    ) {
+        val db = helper.writable
+        val oldEnd = CycleMath.cycleFor(oldStart, oldStartDay).endExclusive
+
+        db.beginTransaction()
+        try {
+            // 预算 / 攒钱进度：键就是周期开始日，直接换（新键已有值则不覆盖）
+            db.execSQL(
+                "UPDATE OR IGNORE budgets SET cycle_key = ? WHERE cycle_key = ?",
+                arrayOf(newKey, oldKey)
+            )
+            db.execSQL(
+                "UPDATE OR IGNORE savings_progress SET cycle_key = ? WHERE cycle_key = ?",
+                arrayOf(newKey, oldKey)
+            )
+
+            // 固定支出：键是「扣款日」，要按新起始日重算。
+            // 先捞出落在旧周期区间内的那些，再逐条搬到新扣款日。
+            data class Row(val fixedId: Long, val periodKey: String)
+
+            val rows = mutableListOf<Row>()
+            db.rawQuery("SELECT fixed_id, period_key FROM fixed_paid", null).use { c ->
+                while (c.moveToNext()) {
+                    rows += Row(c.getLong(0), c.getString(1))
+                }
+            }
+
+            val newCycle = CycleMath.cycleFor(newStart, newStartDay)
+            rows.forEach { row ->
+                val date = runCatching { LocalDate.parse(row.periodKey) }.getOrNull()
+                    ?: return@forEach
+                // 只搬旧周期覆盖的扣款日，历史不动
+                if (date.isBefore(oldStart) || !date.isBefore(oldEnd)) return@forEach
+
+                val chargeDay = db.rawQuery(
+                    "SELECT charge_day FROM fixed_expenses WHERE id = ?",
+                    arrayOf(row.fixedId.toString())
+                ).use { if (it.moveToFirst()) it.getInt(0) else return@forEach }
+
+                val newPeriod = CycleMath.chargeDateIn(newCycle, chargeDay).toString()
+                if (newPeriod == row.periodKey) return@forEach
+
+                db.execSQL(
+                    "UPDATE OR IGNORE fixed_paid SET period_key = ? " +
+                        "WHERE fixed_id = ? AND period_key = ?",
+                    arrayOf(newPeriod, row.fixedId, row.periodKey)
+                )
+            }
+
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun setBudget(cycleKey: String, amountCents: Long) {
         if (amountCents <= 0) {
             helper.writable.delete("budgets", "cycle_key = ?", arrayOf(cycleKey))
@@ -227,7 +381,9 @@ class LedgerRepository(context: Context) {
             put("cycle_key", cycleKey)
             put("amount_cents", amountCents)
         }
-        helper.writable.insertWithOnConflict(
+        val db = helper.writable
+        fillRequiredColumns(db, "budgets", values)
+        db.insertWithOnConflict(
             "budgets", null, values, SQLiteDatabase.CONFLICT_REPLACE
         )
     }
@@ -272,7 +428,9 @@ class LedgerRepository(context: Context) {
             put("active", 1)
             put("created_at", System.currentTimeMillis())
         }
-        return helper.writable.insertOrThrow("fixed_expenses", null, values)
+        val db = helper.writable
+        fillRequiredColumns(db, "fixed_expenses", values)
+        return db.insertOrThrow("fixed_expenses", null, values)
     }
 
     fun updateFixedExpense(
@@ -398,6 +556,7 @@ class LedgerRepository(context: Context) {
             put("sort", nextSort)
             put("active", 1)
         }
+        fillRequiredColumns(db, "savings_goals", values)
         return db.insertOrThrow("savings_goals", null, values)
     }
 
@@ -437,6 +596,7 @@ class LedgerRepository(context: Context) {
             put("cycle_key", cycleKey)
             put("saved_cents", savedCents)
         }
+        fillRequiredColumns(db, "savings_progress", values)
         db.insertWithOnConflict("savings_progress", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
@@ -456,6 +616,8 @@ class LedgerRepository(context: Context) {
     private fun Cursor.toRecord(): RecordItem {
         val spreadStartIdx = getColumnIndexOrThrow("spread_start")
         val spreadEndIdx = getColumnIndexOrThrow("spread_end")
+        val fixedIdIdx = getColumnIndexOrThrow("fixed_id")
+        val fixedPeriodIdx = getColumnIndexOrThrow("fixed_period")
         return RecordItem(
             id = getLong(getColumnIndexOrThrow("id")),
             amountCents = getLong(getColumnIndexOrThrow("amount_cents")),
@@ -472,7 +634,9 @@ class LedgerRepository(context: Context) {
             spreadStart = if (isNull(spreadStartIdx)) null
             else CycleMath.localDate(getLong(spreadStartIdx)),
             spreadEnd = if (isNull(spreadEndIdx)) null
-            else CycleMath.localDate(getLong(spreadEndIdx))
+            else CycleMath.localDate(getLong(spreadEndIdx)),
+            fixedId = if (isNull(fixedIdIdx)) null else getLong(fixedIdIdx),
+            fixedPeriod = if (isNull(fixedPeriodIdx)) null else getString(fixedPeriodIdx)
         )
     }
 
@@ -500,6 +664,7 @@ class LedgerRepository(context: Context) {
         private const val BASE_RECORD_SELECT = """
             SELECT r.id, r.amount_cents, r.category_id, r.note, r.created_at,
                    r.kind, r.tag, r.spread_start, r.spread_end,
+                   r.fixed_id, r.fixed_period,
                    IFNULL(c.name, '已删除') AS cat_name,
                    IFNULL(c.icon, 'Sparkle') AS cat_icon,
                    IFNULL(c.color, 4294901760) AS cat_color

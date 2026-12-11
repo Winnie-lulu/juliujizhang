@@ -49,6 +49,9 @@ object CycleMath {
 
     fun previous(cycle: Cycle): Cycle = cycleFor(cycle.start.minusDays(1), cycle.startDay)
 
+    /** 下一个周期。 */
+    fun next(cycle: Cycle): Cycle = cycleFor(cycle.endExclusive, cycle.startDay)
+
     /**
      * 固定支出在某个记账周期内的扣款日：
      * 先取「周期开始那个月」的该日；如果落在周期开始之前，就挪到下个月。

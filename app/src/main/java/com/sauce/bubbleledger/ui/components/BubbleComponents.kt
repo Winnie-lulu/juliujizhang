@@ -29,9 +29,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -52,13 +55,22 @@ import com.sauce.bubbleledger.ui.theme.sheetShape
  * 纸片卡片：左上 + 右下大圆角，其余小圆角 —— 像手撕下来的一张纸。
  * 这是全 App 的标志性形状，替代 Material 的均匀圆角卡片。
  */
+/**
+ * 纸片卡：**动漫手绘**的基础单元。
+ *
+ * 三个关键手法：
+ *  1. 一圈可见的**墨线描边**（不是 1dp 淡灰线，而是 1.7dp 暖墨，透明度 0.72）——
+ *     手绘/漫画里的物体都有明确轮廓，这是最直接的“非模板”信号；
+ *  2. 不对称大圆角（左上、右下更圆），像随手撕下来的一张纸；
+ *  3. 底部一层**硬投影**（无模糊、偏移 3dp），做出贴纸浮起来的错觉。
+ */
 @Composable
 fun SheetCard(
     modifier: Modifier = Modifier,
     alt: Boolean = false,
     color: Color = Craft.colors.card,
-    corner: Dp = 22.dp,
-    tight: Dp = 6.dp,
+    corner: Dp = 26.dp,
+    tight: Dp = 9.dp,
     elevated: Boolean = false,
     padding: Dp = Space.md,
     content: @Composable ColumnScope.() -> Unit
@@ -69,26 +81,45 @@ fun SheetCard(
     } else {
         RoundedCornerShape(topStart = corner, topEnd = tight, bottomEnd = corner, bottomStart = tight)
     }
+    val shadowOffset = 3.dp
 
     Column(
         modifier = modifier
+            // 硬投影画在裁剪之外：drawBehind 在 clip 之前，所以不会被圆角切掉
+            .drawBehind {
+                val dy = shadowOffset.toPx()
+                val path = Path().apply {
+                    val r = corner.toPx()
+                    val t = tight.toPx()
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = dy,
+                            right = size.width,
+                            bottom = size.height + dy,
+                            topLeftCornerRadius = CornerRadius(if (alt) t else r),
+                            topRightCornerRadius = CornerRadius(if (alt) r else t),
+                            bottomRightCornerRadius = CornerRadius(if (alt) t else r),
+                            bottomLeftCornerRadius = CornerRadius(if (alt) r else t)
+                        )
+                    )
+                }
+                drawPath(path, c.ink.copy(alpha = 0.10f))
+            }
             .then(
                 if (elevated) {
                     Modifier.shadow(
-                        elevation = 10.dp,
+                        elevation = 6.dp,
                         shape = shape,
                         clip = false,
-                        ambientColor = c.shadowTint.copy(alpha = 0.16f),
-                        spotColor = c.shadowTint.copy(alpha = 0.20f)
+                        ambientColor = c.shadowTint.copy(alpha = 0.18f),
+                        spotColor = c.shadowTint.copy(alpha = 0.22f)
                     )
                 } else Modifier
             )
             .clip(shape)
             .background(color)
-            .then(
-                if (elevated) Modifier
-                else Modifier.border(1.dp, c.line.copy(alpha = 0.85f), shape)
-            )
+            .border(1.7.dp, c.ink.copy(alpha = 0.72f), shape)
             .padding(padding),
         content = content
     )
@@ -254,6 +285,11 @@ fun CraftButton(
             .height(52.dp)
             .clip(pillShape())
             .background(if (enabled) c.rust else c.line)
+            .border(
+                1.6.dp,
+                c.ink.copy(alpha = if (enabled) 0.85f else 0.25f),
+                pillShape()
+            )
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -286,7 +322,7 @@ fun GhostPill(
     Row(
         modifier = modifier
             .clip(pillShape())
-            .border(1.dp, c.line, pillShape())
+            .border(1.4.dp, c.ink.copy(alpha = 0.45f), pillShape())
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -299,7 +335,7 @@ fun GhostPill(
     }
 }
 
-/** 实心药丸（选中态）。 */
+/** 实心药丸（选中态）：麦穗金软底 + 赭红字，不用墨黑。 */
 @Composable
 fun SolidPill(
     text: String,
@@ -311,15 +347,18 @@ fun SolidPill(
     Box(
         modifier = modifier
             .clip(pillShape())
-            .background(if (selected) c.ink else Color.Transparent)
-            .then(if (selected) Modifier else Modifier.border(1.dp, c.line, pillShape()))
+            .background(if (selected) c.mustard else Color.Transparent)
+            .then(
+                if (selected) Modifier.border(1.6.dp, c.ink.copy(alpha = 0.8f), pillShape())
+                else Modifier.border(1.2.dp, c.ink.copy(alpha = 0.3f), pillShape())
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = if (selected) c.paper else c.inkSoft,
+            color = if (selected) c.ink else c.inkSoft,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )

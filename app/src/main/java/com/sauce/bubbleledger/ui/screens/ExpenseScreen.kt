@@ -53,7 +53,7 @@ import com.sauce.bubbleledger.ui.components.SheetCard
 import com.sauce.bubbleledger.ui.components.SoftDivider
 import com.sauce.bubbleledger.ui.icons.Doodle
 import com.sauce.bubbleledger.ui.icons.DoodleIcon
-import com.sauce.bubbleledger.ui.icons.FlowMark
+import com.sauce.bubbleledger.ui.icons.WheatMark
 import com.sauce.bubbleledger.ui.icons.iconForCategory
 import com.sauce.bubbleledger.ui.icons.iconForFixed
 import com.sauce.bubbleledger.ui.theme.Craft
@@ -104,20 +104,27 @@ fun ExpenseScreen(
 
     Box(modifier = Modifier.fillMaxWidth()) {
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 108.dp),
+            contentPadding = PaddingValues(bottom = 144.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             // ---- 第 1 屏：背景带 + 主数字（重叠） ----
             item { HeroBlock(state, onOpenSettings = onOpenSettings, onEditBudget = { showBudget = true }) }
 
-            // ---- 三个小指标：横向排布，歪一点 ----
+            // ---- 三个小指标：合成一条数据带（不再三张等宽卡） ----
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = Space.md)
-                        .offset(y = (-8).dp),
-                    horizontalArrangement = Arrangement.spacedBy(Space.xs)
+                        // 之前用 offset(-10dp) 让数据带压在主卡下面，
+                        // 卡片加了硬投影之后看起来像两块面板叠在一起。
+                        // 改成正常间距，谁也不压谁。
+                        .padding(top = Space.xs)
+                        .clip(blockShape(16))
+                        .background(c.card)
+                        .border(1.dp, c.line.copy(alpha = 0.9f), blockShape(16))
+                        .padding(vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     MiniStat(
                         label = "今日",
@@ -126,6 +133,7 @@ fun ExpenseScreen(
                         tint = c.slate,
                         modifier = Modifier.weight(1f)
                     )
+                    StatDivider()
                     MiniStat(
                         label = "日均",
                         cents = avg,
@@ -133,6 +141,7 @@ fun ExpenseScreen(
                         tint = c.olive,
                         modifier = Modifier.weight(1f)
                     )
+                    StatDivider()
                     MiniStat(
                         label = "待扣",
                         cents = state.pendingFixedCents,
@@ -306,7 +315,7 @@ private fun HeroBlock(
                     .padding(top = Space.xs, bottom = Space.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FlowMark(size = 24.dp, color = c.rust, accent = c.rustDeep)
+                WheatMark(size = 26.dp, color = c.rustDeep)
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(
@@ -357,7 +366,7 @@ private fun HeroBlock(
                     Box(
                         modifier = Modifier
                             .clip(pillShape())
-                            .background(c.paperDeep)
+                            .background(c.lineSoft)
                             .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
                         Text(
@@ -437,11 +446,7 @@ private fun MiniStat(
 ) {
     val c = Craft.colors
     Column(
-        modifier = modifier
-            .clip(blockShape(14))
-            .background(c.card.copy(alpha = 0.9f))
-            .border(1.dp, c.line.copy(alpha = 0.7f), blockShape(14))
-            .padding(horizontal = 11.dp, vertical = 10.dp)
+        modifier = modifier.padding(horizontal = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -453,16 +458,27 @@ private fun MiniStat(
             Spacer(Modifier.width(5.dp))
             Text(text = label, color = c.inkFaint, fontSize = 9.sp)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
         Text(
             text = Money.pretty(cents),
             color = c.ink,
-            style = MoneyStyle.copy(fontSize = 16.sp),
+            style = MoneyStyle.copy(fontSize = 17.sp),
             maxLines = 1
         )
         Spacer(Modifier.height(1.dp))
         Text(text = sub, color = c.inkFaint, fontSize = 8.sp)
     }
+}
+
+/** 数据带里的细分隔线。 */
+@Composable
+private fun StatDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(30.dp)
+            .background(Craft.colors.lineSoft)
+    )
 }
 
 @Composable
@@ -539,7 +555,7 @@ private fun FixedSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(pillShape())
-                    .background(c.paperDeep)
+                    .background(c.lineSoft)
                     .clickable(onClick = onManage)
                     .padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center
@@ -561,6 +577,9 @@ private fun FixedRow(
     val skipped = item.skipped
     val muted = item.paid || skipped
     val editable = item.fixed.mode == FixedMode.VARIABLE && !skipped
+    // 按量缴费只能通过「登记缴费」处理，不能直接勾：
+    // 勾出来的账没有金额（¥0），还会绕过本期分摊
+    val metered = item.fixed.mode == FixedMode.METERED
 
     Row(
         modifier = Modifier
@@ -584,12 +603,13 @@ private fun FixedRow(
                     if (item.paid || skipped) Modifier
                     else Modifier.border(1.3.dp, c.line, blockShape(7))
                 )
-                .clickable(enabled = !skipped, onClick = onToggle),
+                .clickable(enabled = !skipped && !metered, onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             when {
                 item.paid -> DoodleIcon(Doodle.Check, size = 11.dp, color = c.paper)
                 skipped -> DoodleIcon(Doodle.Close, size = 9.dp, color = c.inkFaint)
+                metered -> DoodleIcon(Doodle.Bolt, size = 10.dp, color = c.inkFaint)
             }
         }
         Spacer(Modifier.width(9.dp))
@@ -711,7 +731,12 @@ private fun CategoryRow(item: CategorySpend) {
 
 /** 紧凑行：列表用，无卡片背景，靠分隔线。 */
 @Composable
-internal fun CompactRow(record: RecordItem, onClick: () -> Unit) {
+internal fun CompactRow(
+    record: RecordItem,
+    onClick: () -> Unit,
+    sign: String = "−",
+    amountColor: Color? = null
+) {
     val c = Craft.colors
     val tint = Color(record.categoryColor)
     Row(
@@ -728,23 +753,25 @@ internal fun CompactRow(record: RecordItem, onClick: () -> Unit) {
         )
         Spacer(Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f)) {
+            val hasNote = record.note.isNotBlank()
+            val day = Money.dayLabel(CycleMath.localDate(record.createdAt), LocalDate.now())
             Text(
-                text = record.note.ifBlank { record.categoryName },
+                text = if (hasNote) record.note else record.categoryName,
                 color = c.ink,
                 fontSize = 12.5f.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1
             )
             Text(
-                text = record.categoryName + " · " +
-                    Money.dayLabel(CycleMath.localDate(record.createdAt), LocalDate.now()),
+                // 没备注时标题已经是分类名了，副标题再写一遍「食 · 食 · 今天」很蠢
+                text = if (hasNote) "${record.categoryName} · $day" else day,
                 color = c.inkFaint,
                 fontSize = 9.sp
             )
         }
         Text(
-            text = "−" + Money.pretty(record.amountCents),
-            color = c.ink,
+            text = sign + Money.pretty(record.amountCents),
+            color = amountColor ?: c.ink,
             style = MoneyStyle.copy(fontSize = 13.sp)
         )
     }
@@ -818,4 +845,9 @@ fun AmountDialog(
 
 /** 供其它页面复用的行组件。 */
 @Composable
-fun TxRow(record: RecordItem, onClick: () -> Unit) = CompactRow(record, onClick)
+fun TxRow(
+    record: RecordItem,
+    onClick: () -> Unit,
+    sign: String = "−",
+    amountColor: Color? = null
+) = CompactRow(record, onClick, sign, amountColor)

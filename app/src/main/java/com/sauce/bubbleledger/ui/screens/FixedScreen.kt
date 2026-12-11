@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,16 +35,31 @@ import com.sauce.bubbleledger.data.FixedMode
 import com.sauce.bubbleledger.data.Money
 import com.sauce.bubbleledger.ui.UiState
 import com.sauce.bubbleledger.ui.components.ConfirmDialog
+import com.sauce.bubbleledger.ui.components.CraftBar
+import com.sauce.bubbleledger.ui.components.CraftTopBar
+import com.sauce.bubbleledger.ui.components.EmptyBlock
+import com.sauce.bubbleledger.ui.components.Eyebrow
 import com.sauce.bubbleledger.ui.components.GhostPill
-import com.sauce.bubbleledger.ui.components.IconTile
-import com.sauce.bubbleledger.ui.components.PaperCard
+import com.sauce.bubbleledger.ui.components.MoneyText
+import com.sauce.bubbleledger.ui.components.SectionHeading
+import com.sauce.bubbleledger.ui.components.SheetCard
+import com.sauce.bubbleledger.ui.components.SoftDivider
 import com.sauce.bubbleledger.ui.icons.Doodle
 import com.sauce.bubbleledger.ui.icons.DoodleIcon
-import com.sauce.bubbleledger.ui.icons.iconForFixed
-import com.sauce.bubbleledger.ui.theme.Ink
+import com.sauce.bubbleledger.ui.theme.Craft
+import com.sauce.bubbleledger.ui.theme.HandFont
+import com.sauce.bubbleledger.ui.theme.MoneyStyle
+import com.sauce.bubbleledger.ui.theme.Space
+import com.sauce.bubbleledger.ui.theme.blockShape
+import com.sauce.bubbleledger.ui.theme.pillShape
+import com.sauce.bubbleledger.ui.theme.sheetShape
 
 /**
  * 固定支出管理：三种模式的说明与入口都在这儿。
+ *
+ * 每张卡从「信息 + 一行图标点 + 一行按钮」压到两行：
+ * 第一行讲清楚「是什么、多少钱」，第二行只放这一步真正要做的一个动作，
+ * 其余（编辑、删除、跳过）退成小图标或文字按钮。
  */
 @Composable
 fun FixedScreen(
@@ -58,115 +72,90 @@ fun FixedScreen(
     onDelete: (Long) -> Unit,
     onBack: () -> Unit
 ) {
+    val c = Craft.colors
     var deleteTarget by remember { mutableStateOf<FixedItem?>(null) }
     var actualTarget by remember { mutableStateOf<FixedItem?>(null) }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(bottom = 44.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, Ink.Line, CircleShape)
-                        .background(Ink.Card)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DoodleIcon(Doodle.Back, size = 17.dp, color = Ink.Primary)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "固定支出",
-                        color = Ink.Primary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp
+            CraftTopBar(
+                title = "固定支出",
+                onBack = onBack,
+                subtitle = "${state.fixedItems.size} 项 · 固定 / 浮动 / 按量",
+                modifier = Modifier.padding(horizontal = Space.sm),
+                trailing = {
+                    GhostPill(
+                        text = "新增",
+                        icon = Doodle.Plus,
+                        onClick = { onEdit(null) },
+                        tint = c.rustDeep
                     )
-                    Text(text = "固定 / 浮动 / 按量 三种都支持", color = Ink.Tertiary, fontSize = 10.sp)
                 }
-                Spacer(Modifier.weight(1f))
-                GhostPill(
-                    text = "新增",
-                    icon = Doodle.Plus,
-                    onClick = { onEdit(null) },
-                    tint = Ink.Primary
-                )
+            )
+        }
+
+        item {
+            Box(modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs)) {
+                SummaryCard(state)
             }
         }
 
-        item { SummaryCard(state) }
-
         if (state.fixedItems.isEmpty()) {
             item {
-                PaperCard {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        IconTile(
+                Box(modifier = Modifier.padding(horizontal = Space.md)) {
+                    SheetCard {
+                        EmptyBlock(
                             icon = Doodle.Repeat,
-                            tint = Ink.Lilac,
-                            size = 46.dp,
-                            
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = "还没有固定支出",
-                            color = Ink.Primary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "手机费 39 元 · 宽带 60 元\n健身房月卡 199 元 · 电费按量",
-                            color = Ink.Tertiary,
-                            fontSize = 10.sp,
-                            lineHeight = 16.sp
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        GhostPill(
-                            text = "添加第一个",
-                            icon = Doodle.Plus,
-                            onClick = { onEdit(null) },
-                            tint = Ink.Primary
+                            title = "还没有固定支出",
+                            subtitle = "手机费、宽带、视频会员、水电燃气，都能放进来",
+                            action = {
+                                GhostPill(
+                                    text = "添加第一个",
+                                    icon = Doodle.Plus,
+                                    onClick = { onEdit(null) },
+                                    tint = c.ink
+                                )
+                            }
                         )
                     }
                 }
             }
         } else {
-            items(state.fixedItems, key = { it.fixed.id }) { item ->
-                FixedCard(
-                    item = item,
-                    onToggle = { onToggle(item) },
-                    onEditActual = { actualTarget = item },
-                    onSkip = { onSkip(item.copy(skipped = !item.skipped)) },
-                    onMeteredPay = { onMeteredPay(item) },
-                    onEdit = { onEdit(item.fixed.id) },
-                    onDelete = { deleteTarget = item }
-                )
+            items(state.fixedItems.size) { index ->
+                val item = state.fixedItems[index]
+                Box(modifier = Modifier.padding(horizontal = Space.md, vertical = 5.dp)) {
+                    FixedCard(
+                        item = item,
+                        onToggle = { onToggle(item) },
+                        onEditActual = { actualTarget = item },
+                        onSkip = { onSkip(item.copy(skipped = !item.skipped)) },
+                        onMeteredPay = { onMeteredPay(item) },
+                        onEdit = { onEdit(item.fixed.id) },
+                        onDelete = { deleteTarget = item }
+                    )
+                }
             }
         }
 
         item {
-            PaperCard(color = Ink.PaperDeep, showBorder = false, padding = 13.dp) {
-                Text(
-                    text = "三种类型怎么选",
-                    color = Ink.Primary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(7.dp))
-                TipRow("固定金额", "每月一模一样，勾一下就记好")
-                TipRow("金额浮动", "每月不一样，点金额改当月实际值")
-                TipRow("按量缴费", "一次交多月，登记后按天分摊")
+            Box(modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs)) {
+                SheetCard(
+                    color = c.mustardSoft.copy(alpha = 0.5f),
+                    corner = 18.dp,
+                    tight = 5.dp,
+                    padding = 14.dp
+                ) {
+                    Eyebrow("三种类型怎么选", color = c.rustDeep)
+                    Spacer(Modifier.height(7.dp))
+                    TipRow("固定金额", "每月一模一样，勾一下就记好")
+                    Spacer(Modifier.height(4.dp))
+                    TipRow("金额浮动", "每月不一样，点金额改当月实际值")
+                    Spacer(Modifier.height(4.dp))
+                    TipRow("按量缴费", "一次交多月，登记后按天分摊")
+                }
             }
         }
     }
@@ -200,49 +189,74 @@ fun FixedScreen(
 
 @Composable
 private fun TipRow(title: String, desc: String) {
-    Row(modifier = Modifier.padding(vertical = 2.dp)) {
-        Text(text = title, color = Ink.Secondary, fontSize = 9.sp, modifier = Modifier.width(58.dp))
-        Text(text = desc, color = Ink.Tertiary, fontSize = 9.sp)
+    val c = Craft.colors
+    Row {
+        Text(
+            text = title,
+            color = c.ink,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.width(56.dp)
+        )
+        Text(text = desc, color = c.inkSoft, fontSize = 9.sp)
     }
 }
 
 @Composable
 private fun SummaryCard(state: UiState) {
+    val c = Craft.colors
     val total = state.fixedItems.filter { !it.skipped }.sumOf { it.actualCents }
     val pending = state.fixedItems.count { !it.paid && !it.skipped }
-    val ratio = if (state.budgetCents > 0) total * 100 / state.budgetCents else 0
+    val ratio = if (state.budgetCents > 0) {
+        (total.toFloat() / state.budgetCents).coerceIn(0f, 1f)
+    } else 0f
 
-    PaperCard(color = Ink.LilacSoft, showBorder = false, padding = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(
-                icon = Doodle.Repeat,
-                tint = Ink.Lilac,
-                background = Color.White.copy(alpha = 0.7f),
-                size = 38.dp
-            )
-            Spacer(Modifier.width(11.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "本月固定支出", color = Ink.Secondary, fontSize = 10.sp)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = Money.pretty(total),
-                    color = Ink.Primary,
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.6).sp
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(sheetShape(corner = 26, tight = 8))
+            .background(Brush.linearGradient(listOf(c.mustardSoft, c.card)))
+            .padding(16.dp)
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Eyebrow("本月固定", color = c.rustDeep)
+                Spacer(Modifier.weight(1f))
                 Text(
                     text = if (pending > 0) "$pending 项待处理" else "都处理好了",
-                    color = if (pending > 0) Ink.Coral else Ink.Good,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium
+                    color = if (pending > 0) c.rust else c.success,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(2.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+            MoneyText(cents = total, fontSize = 34, color = c.ink)
+            Spacer(Modifier.height(10.dp))
+            if (state.budgetCents > 0) {
+                CraftBar(
+                    fraction = ratio,
+                    height = 5.dp,
+                    fillColor = c.mustard,
+                    trackColor = c.card
+                )
+                Spacer(Modifier.height(6.dp))
+                Row {
+                    Text(
+                        text = "占预算 ${(ratio * 100).toInt()}%",
+                        color = c.inkSoft,
+                        fontSize = 9.sp
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "预算 ${Money.pretty(state.budgetCents)}",
+                        color = c.inkFaint,
+                        fontSize = 9.sp
+                    )
+                }
+            } else {
                 Text(
-                    text = "${state.fixedItems.size} 项 · 占预算 ${if (ratio > 0) "$ratio%" else "—"}",
-                    color = Ink.Tertiary,
+                    text = "还没设预算。设了之后这里会显示固定支出占多少。",
+                    color = c.inkSoft,
                     fontSize = 9.sp
                 )
             }
@@ -260,33 +274,36 @@ private fun FixedCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val c = Craft.colors
     val skipped = item.skipped
     val metered = item.fixed.mode == FixedMode.METERED
+    val muted = item.paid || skipped
 
-    PaperCard(padding = 13.dp) {
+    SheetCard(corner = 20.dp, tight = 6.dp, padding = 13.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // 勾选框：手作感的圆角方块
             Box(
                 modifier = Modifier
-                    .size(24.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(22.dp)
+                    .clip(blockShape(7))
                     .background(
                         when {
-                            item.paid -> Ink.Primary
-                            skipped -> Ink.Line
+                            item.paid -> c.olive
+                            skipped -> c.line
                             else -> Color.Transparent
                         }
                     )
                     .then(
                         if (item.paid || skipped) Modifier
-                        else Modifier.border(1.4.dp, Ink.Line, RoundedCornerShape(8.dp))
+                        else Modifier.border(1.3.dp, c.line, blockShape(7))
                     )
                     .clickable(enabled = !metered && !skipped, onClick = onToggle),
                 contentAlignment = Alignment.Center
             ) {
                 when {
-                    item.paid -> DoodleIcon(Doodle.Check, size = 13.dp, color = Color.White)
-                    skipped -> DoodleIcon(Doodle.Back, size = 10.dp, color = Ink.Tertiary)
-                    metered -> DoodleIcon(Doodle.Bolt, size = 11.dp, color = Ink.Tertiary)
+                    item.paid -> DoodleIcon(Doodle.Check, size = 11.dp, color = c.card)
+                    skipped -> DoodleIcon(Doodle.Close, size = 9.dp, color = c.inkFaint)
+                    metered -> DoodleIcon(Doodle.Bolt, size = 10.dp, color = c.inkFaint)
                 }
             }
             Spacer(Modifier.width(10.dp))
@@ -294,9 +311,9 @@ private fun FixedCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = item.fixed.name,
-                        color = if (skipped) Ink.Tertiary else Ink.Primary,
+                        color = if (muted) c.inkFaint else c.ink,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1
                     )
                     Spacer(Modifier.width(5.dp))
@@ -316,89 +333,58 @@ private fun FixedCard(
                         }
                         item.spreadHint?.let { append(" · $it") }
                     },
-                    color = Ink.Tertiary,
+                    color = c.inkFaint,
                     fontSize = 9.sp,
                     lineHeight = 13.sp
                 )
             }
-            Spacer(Modifier.width(5.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = if (skipped) "—" else Money.pretty(item.actualCents),
-                    color = if (skipped || item.paid) Ink.Tertiary else Ink.Primary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = if (skipped) "—" else Money.pretty(item.actualCents),
+                color = if (muted) c.inkFaint else c.ink,
+                style = MoneyStyle.copy(fontSize = 14.sp),
+                modifier = Modifier.then(
+                    if (item.fixed.mode == FixedMode.VARIABLE && !skipped) {
+                        Modifier
+                            .clip(blockShape(6))
+                            .clickable(onClick = onEditActual)
+                            .padding(horizontal = 3.dp, vertical = 2.dp)
+                    } else Modifier
                 )
-                Spacer(Modifier.height(2.dp))
-                Row {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Ink.PaperDeep)
-                            .clickable(onClick = onEdit),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        DoodleIcon(Doodle.Edit, size = 12.dp, color = Ink.Secondary)
-                    }
-                    Spacer(Modifier.width(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Ink.PaperDeep)
-                            .clickable(onClick = onDelete),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        DoodleIcon(Doodle.Trash, size = 12.dp, color = Ink.Tertiary)
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (metered) {
-                SmallAction(
-                    text = "登记缴费",
-                    icon = Doodle.Bolt,
-                    tint = Ink.Sky,
-                    onClick = onMeteredPay
-                )
-            } else {
-                SmallAction(
-                    text = if (item.paid) "取消记账" else "标记已扣",
-                    icon = Doodle.Check,
-                    tint = if (item.paid) Ink.Tertiary else Ink.Sage,
-                    onClick = onToggle
-                )
-                if (item.fixed.mode == FixedMode.VARIABLE) {
-                    SmallAction(
-                        text = "改本月金额",
-                        icon = Doodle.Edit,
-                        tint = Ink.Butter,
-                        onClick = onEditActual
-                    )
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            SmallAction(
-                text = if (skipped) "恢复" else "本月跳过",
-                icon = Doodle.Back,
-                tint = Ink.Tertiary,
-                onClick = onSkip
             )
         }
 
+        Spacer(Modifier.height(10.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // 这一行只留「这一步真正要做的事」
+            when {
+                metered -> ActionText("登记缴费", Doodle.Bolt, c.rustDeep, onMeteredPay)
+                item.paid -> ActionText("取消记账", Doodle.Close, c.inkSoft, onToggle)
+                else -> ActionText("标记已扣", Doodle.Check, c.oliveDeep, onToggle)
+            }
+            if (!metered && item.fixed.mode == FixedMode.VARIABLE && !item.paid) {
+                Spacer(Modifier.width(6.dp))
+                ActionText("改金额", Doodle.Edit, c.inkSoft, onEditActual)
+            }
+            Spacer(Modifier.weight(1f))
+            ActionText(
+                if (skipped) "恢复" else "本月跳过",
+                Doodle.Repeat,
+                c.inkFaint,
+                onSkip
+            )
+            Spacer(Modifier.width(4.dp))
+            ActionIcon(Doodle.Edit, onEdit)
+            Spacer(Modifier.width(4.dp))
+            ActionIcon(Doodle.Trash, onDelete, faint = true)
+        }
+
         if (item.fixed.note.isNotBlank()) {
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = item.fixed.note,
-                color = Ink.Tertiary,
+                color = c.inkFaint,
                 fontSize = 9.sp,
                 lineHeight = 13.sp
             )
@@ -406,34 +392,52 @@ private fun FixedCard(
     }
 }
 
+/** 描边药丸动作：比实心色块轻，一行可以并排放三四个。 */
 @Composable
-private fun SmallAction(text: String, icon: Doodle, tint: Color, onClick: () -> Unit) {
+private fun ActionText(text: String, icon: Doodle, tint: Color, onClick: () -> Unit) {
+    val c = Craft.colors
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(tint.copy(alpha = 0.12f))
+            .clip(pillShape())
+            .border(1.dp, c.line, pillShape())
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DoodleIcon(icon, size = 10.dp, color = tint)
+        DoodleIcon(icon, size = 9.dp, color = tint)
         Spacer(Modifier.width(3.dp))
         Text(text = text, color = tint, fontSize = 9.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
+private fun ActionIcon(icon: Doodle, onClick: () -> Unit, faint: Boolean = false) {
+    val c = Craft.colors
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .background(c.lineSoft)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        DoodleIcon(icon, size = 11.dp, color = if (faint) c.inkFaint else c.inkSoft)
+    }
+}
+
+@Composable
 private fun ModeTagSmall(mode: FixedMode) {
+    val c = Craft.colors
     val (text, tint) = when (mode) {
-        FixedMode.FIXED -> "固定" to Ink.Sage
-        FixedMode.VARIABLE -> "浮动" to Ink.Butter
-        FixedMode.METERED -> "按量" to Ink.Sky
+        FixedMode.FIXED -> "固定" to c.oliveDeep
+        FixedMode.VARIABLE -> "浮动" to c.rustDeep
+        FixedMode.METERED -> "按量" to c.inkSoft
     }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(tint.copy(alpha = 0.16f))
-            .padding(horizontal = 4.dp, vertical = 1.dp)
+            .clip(pillShape())
+            .background(tint.copy(alpha = 0.12f))
+            .padding(horizontal = 5.dp, vertical = 1.dp)
     ) {
         Text(text = text, color = tint, fontSize = 7.sp, fontWeight = FontWeight.Bold)
     }
