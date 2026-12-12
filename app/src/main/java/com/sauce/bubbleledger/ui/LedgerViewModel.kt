@@ -20,6 +20,7 @@ import com.sauce.bubbleledger.data.LedgerRepository
 import com.sauce.bubbleledger.data.Prefs
 import com.sauce.bubbleledger.data.RecordItem
 import com.sauce.bubbleledger.data.SavingsGoal
+import com.sauce.bubbleledger.data.SavingsMode
 import com.sauce.bubbleledger.data.SavingsState
 import com.sauce.bubbleledger.data.TxKind
 import com.sauce.bubbleledger.widget.LedgerWidgetProvider
@@ -108,7 +109,7 @@ data class UiState(
     val availableCents: Long get() = remainingCents - pendingFixedCents
 
     val netCents: Long get() = incomeCents - expenseCents
-    val savingsSaved: Long get() = savings.sumOf { it.savedCents }
+    val savingsSaved: Long get() = savings.sumOf { it.effectiveSavedCents }
     val savingsTarget: Long get() = savings.sumOf { it.goal.targetCents }
     val savingsDone: Int get() = savings.count { it.reached }
 
@@ -200,8 +201,15 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
         val budget = repo.budgetOrNull(cycle.key) ?: repo.prefs.defaultBudgetCents
 
         val touching = repo.recordsTouching(cycle)
-        val expenses = touching.filter { it.kind == TxKind.EXPENSE }
-        val incomes = touching.filter { it.kind == TxKind.INCOME }
+        // 按**保存时刻**倒序：刚记的那笔永远在最上面。
+        // 不能用 created_at —— 那是记账日期，固定支出会提前写到未来的扣款日，
+        // 直接排会把「8月25日的房租」顶到「今天记的三顿饭」前面。
+        // 老账目 saved_at = 0，回退到 created_at。
+        val newestFirst = compareByDescending<RecordItem> {
+            if (it.savedAt > 0) it.savedAt else it.createdAt
+        }.thenByDescending { it.id }
+        val expenses = touching.filter { it.kind == TxKind.EXPENSE }.sortedWith(newestFirst)
+        val incomes = touching.filter { it.kind == TxKind.INCOME }.sortedWith(newestFirst)
 
         // 分摊记录按重叠天数折算，不按原始金额
         fun amountOf(r: RecordItem) = r.amountIn(cycle.start, cycle.endExclusive)
@@ -384,9 +392,15 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
         val goals = repo.savingsGoals()
         if (goals.isEmpty()) return emptyList()
         val progress = repo.savingsProgress(cycle.key)
+        val totals = repo.savingsTotals()
         return goals.map { goal ->
             val saved = progress[goal.id] ?: 0L
-            SavingsState(goal = goal, savedCents = saved, done = saved >= goal.targetCents)
+            SavingsState(
+                goal = goal,
+                savedCents = saved,
+                done = saved >= goal.targetCents,
+                totalSavedCents = totals[goal.id] ?: saved
+            )
         }
     }
 
@@ -919,6 +933,7 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
         id: Long?,
         name: String,
         targetCents: Long,
+        mode: SavingsMode,
         active: Boolean,
         onSaved: () -> Unit
     ) {
@@ -927,9 +942,9 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     DbHelper.ensureSchema(getApplication())
                     if (id == null) {
-                        repo.insertSavingsGoal(name, targetCents)
+                        repo.insertSavingsGoal(name, targetCents, mode)
                     } else {
-                        repo.updateSavingsGoal(id, name, targetCents, active)
+                        repo.updateSavingsGoal(id, name, targetCents, active, mode)
                     }
                 }
             }.onFailure { Log.e(TAG, "saveSavingsGoal failed", it) }.exceptionOrNull()

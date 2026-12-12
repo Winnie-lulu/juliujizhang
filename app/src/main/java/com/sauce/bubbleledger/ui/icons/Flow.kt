@@ -4,66 +4,53 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sauce.bubbleledger.R
 
 /**
- * 品牌标识：**「丰」**。
+ * 品牌标识：**水彩徽章**（水滴汇入江流）。
  *
- * 字形本身就是麦穗垂穗的象形——横画是麦行，竖画是麦茎，
- * 意思又正好对上「丰收 / 丰年」，和「麦穗记账」互为注解。
+ * 这张图是用户自己给的，已经是成品：圆形、白底、深青圆环、青绿河流、
+ * 品红与土黄两条支流。所以这里**不加任何 tint**——染色会把水彩的层次压成
+ * 一个单色块，正是之前「红色水滴像血」那种错误的根源。
  *
- * 为什么不用麦穗线稿或谷仓：
- *  - 麦穗线稿在 16dp 会糊成几根细线；
- *  - 谷仓的屋顶 + 门 + 侧墙在三四个像素里会变成黑块；
- *  - 「丰」只有 4 笔，结构极简，缩到 14dp 仍认得出。
+ * dp 尺寸只决定成品画多大，图形本身的细节比例由 PNG 负责。
  */
 @Composable
 fun WheatMark(
     size: Dp = 26.dp,
-    color: Color = Color(0xFFD9A441),
     modifier: Modifier = Modifier
 ) {
     Image(
-        painter = painterResource(R.drawable.ic_brand_feng),
-        contentDescription = "麦穗记账",
-        modifier = modifier.size(size),
-        colorFilter = ColorFilter.tint(color)
+        painter = painterResource(R.drawable.ic_brand_water),
+        contentDescription = "聚流记账",
+        modifier = modifier.size(size)
     )
 }
 
-/** 圆角方块里的麦穗，用于页头徽标。 */
+/** 圆形底托里的徽章，用于需要一点体积感的页头。 */
 @Composable
 fun WheatBadge(
     size: Dp = 38.dp,
-    tint: Color = Color(0xFFD9A441),
-    accent: Color = Color(0xFF9A6B2E),
-    background: Color = Color(0xFFFBEFCF),
+    background: Color = Color(0xFFFFFFFF),
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(
-        topStart = (size.value * 0.34f).dp,
-        topEnd = (size.value * 0.12f).dp,
-        bottomEnd = (size.value * 0.34f).dp,
-        bottomStart = (size.value * 0.12f).dp
-    )
     Box(
         modifier = modifier
             .size(size)
-            .clip(shape)
+            .clip(CircleShape)
             .background(background),
         contentAlignment = Alignment.Center
     ) {
-        WheatMark(size = size * 0.58f, color = tint)
+        WheatMark(size = size * 0.92f)
     }
 }
 
@@ -72,17 +59,12 @@ fun WheatBadge(
 @Composable
 fun FlowMark(
     size: Dp = 26.dp,
-    color: Color = Color(0xFFD9A441),
-    accent: Color = Color(0xFF9A6B2E),
-    stroke: Float = 1.35f,
     modifier: Modifier = Modifier
-) = WheatMark(size, color, modifier)
+) = WheatMark(size, modifier)
 
 @Composable
 fun FlowBadge(
     size: Dp = 38.dp,
-    tint: Color = Color(0xFFD9A441),
-    accent: Color = Color(0xFF9A6B2E),
-    background: Color = Color(0xFFFBEFCF),
+    background: Color = Color(0xFFFFFFFF),
     modifier: Modifier = Modifier
-) = WheatBadge(size, tint, accent, background, modifier)
+) = WheatBadge(size, background, modifier)

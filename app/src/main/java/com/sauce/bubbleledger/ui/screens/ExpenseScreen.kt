@@ -209,7 +209,8 @@ fun ExpenseScreen(
                     modifier = Modifier.padding(start = Space.md, end = Space.md, top = Space.md),
                     trailing = {
                         if (state.expenseRecords.isNotEmpty()) {
-                            GhostPill("全部", onSeeAll)
+                            // 带上条数：一眼能看出「今天记的几笔在不在」
+                            GhostPill("全部 ${state.expenseRecords.size}", onSeeAll)
                         }
                     }
                 )
@@ -228,11 +229,11 @@ fun ExpenseScreen(
                     }
                 }
             } else {
-                items(state.expenseRecords.take(8).size) { index ->
+                items(state.expenseRecords.take(12).size) { index ->
                     val record = state.expenseRecords[index]
                     Column(Modifier.padding(horizontal = Space.md)) {
                         CompactRow(record = record, onClick = { onEditRecord(record.id) })
-                        if (index < minOf(7, state.expenseRecords.size - 1)) {
+                        if (index < minOf(11, state.expenseRecords.size - 1)) {
                             SoftDivider(startIndent = 46.dp)
                         }
                     }
@@ -315,7 +316,7 @@ private fun HeroBlock(
                     .padding(top = Space.xs, bottom = Space.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                WheatMark(size = 26.dp, color = c.rustDeep)
+                WheatMark(size = 26.dp)
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(

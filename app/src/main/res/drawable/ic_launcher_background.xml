@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 图标底色：从麦穗金软到琥珀的竖向渐变，比纯色更有纸的厚度。 -->
+<!--
+  聚流图标底色：几乎是白纸，只在底部压一点点水色。
+  徽章本身自带白底和深青圆环，底色太花会抢它。
+-->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient
         android:angle="270"
-        android:endColor="#E0B264"
-        android:startColor="#FBEBC7" />
+        android:endColor="#EAF7F9"
+        android:startColor="#FFFFFF" />
 </shape>

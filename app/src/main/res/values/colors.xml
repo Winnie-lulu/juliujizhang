@@ -1,16 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  聚流 · 水意象配色。
+  paper 是晨雾一样的浅青灰，card 纯白，主色是「水位线」的蓝绿。
+  这些值同时被小组件（RemoteViews）读取，改动要两边一致。
+-->
 <resources>
-    <color name="paper">#FAF6EC</color>
-    <color name="water">#D9A441</color>
-    <color name="water_soft">#F8EFD9</color>
-    <color name="water_deep">#9A6B2E</color>
-    <color name="icon_bg">#F8EFD9</color>
+    <color name="paper">#EFF7F8</color>
+    <color name="water">#3FA3B5</color>
+    <color name="water_soft">#E3F4F7</color>
+    <color name="water_deep">#1F6F7E</color>
+    <color name="icon_bg">#E6F4F6</color>
 
     <!-- 小组件用色 -->
-    <color name="widget_card">#FFFCF5</color>
-    <color name="widget_track">#F0E8D8</color>
-    <color name="ink_primary">#33302A</color>
-    <color name="ink_sub">#6B655A</color>
-    <color name="ink_faint">#9C9486</color>
-    <color name="alert">#B8503A</color>
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_track">#DCEDF0</color>
+    <color name="ink_primary">#1F3A42</color>
+    <color name="ink_sub">#4F707B</color>
+    <color name="ink_faint">#8AA6AF</color>
+    <color name="alert">#D5533F</color>
 </resources>

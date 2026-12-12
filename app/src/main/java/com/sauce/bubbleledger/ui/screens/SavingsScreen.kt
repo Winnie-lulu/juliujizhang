@@ -45,12 +45,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sauce.bubbleledger.data.Money
+import com.sauce.bubbleledger.data.SavingsMode
 import com.sauce.bubbleledger.data.SavingsState
 import com.sauce.bubbleledger.ui.UiState
 import com.sauce.bubbleledger.ui.components.CraftBar
 import com.sauce.bubbleledger.ui.components.CraftTopBar
 import com.sauce.bubbleledger.ui.components.Eyebrow
 import com.sauce.bubbleledger.ui.components.GhostPill
+import com.sauce.bubbleledger.ui.components.SolidPill
 import com.sauce.bubbleledger.ui.components.CraftDialog as ConfirmDialog
 import com.sauce.bubbleledger.ui.components.IconTile
 import com.sauce.bubbleledger.ui.components.SheetCard
@@ -147,7 +149,7 @@ fun SavingsScreen(
                     DoodleIcon(Doodle.Droplet, size = 13.dp, color = c.slate)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "每存一笔点「存入」，累加到本周期。换周期重新算。",
+                        text = "每存一笔点「存入」。攒够目标按累计算，每月存按本周期算。",
                         color = c.inkSoft,
                         fontSize = 10.sp,
                         lineHeight = 16.sp
@@ -207,7 +209,7 @@ private fun TotalCard(state: UiState) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "本周期已存",
+                    text = "已存总额",
                     color = c.inkSoft,
                     fontSize = 10.sp,
                     letterSpacing = 0.6.sp
@@ -271,6 +273,8 @@ private fun GoalCard(
     val c = Craft.colors
     val done = state.reached
     val accent = if (done) c.olive else c.mustard
+    val monthly = state.goal.mode == SavingsMode.MONTHLY
+    val target = state.goal.targetCents
 
     SheetCard(padding = 15.dp, elevated = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -286,6 +290,21 @@ private fun GoalCard(
                         fontWeight = FontWeight.Medium,
                         maxLines = 1
                     )
+                    // 类型标：一眼分出「攒够为止」还是「每月固定存」
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(pillShape())
+                            .background(if (monthly) c.mustardSoft else c.paperDeep)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = if (monthly) "每月" else "目标",
+                            color = if (monthly) c.mustard else c.inkFaint,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     if (done) {
                         Spacer(Modifier.width(6.dp))
                         Box(
@@ -295,7 +314,7 @@ private fun GoalCard(
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = "达成",
+                                text = if (monthly) "本期达标" else "达成",
                                 color = c.oliveDeep,
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold
@@ -306,13 +325,13 @@ private fun GoalCard(
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = Money.pretty(state.savedCents),
+                        text = Money.pretty(state.effectiveSavedCents),
                         color = accent,
                         style = MoneyStyle.copy(fontSize = 20.sp)
                     )
                     Spacer(Modifier.width(3.dp))
                     Text(
-                        text = "/ ${Money.pretty(state.goal.targetCents)}",
+                        text = "/ ${Money.pretty(target)}",
                         color = c.inkFaint,
                         fontSize = 10.sp,
                         modifier = Modifier.padding(bottom = 2.dp)
@@ -321,14 +340,27 @@ private fun GoalCard(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = buildString {
+                        if (monthly) append("本周期 ")
                         append("${(state.progress * 100).toInt()}%")
-                        val left = state.goal.targetCents - state.savedCents
+                        val left = target - state.effectiveSavedCents
                         if (left > 0) append(" · 还差 ${Money.pretty(left)}")
                         else append(" · 多存 ${Money.pretty(-left)}")
                     },
                     color = c.inkFaint,
                     fontSize = 9.sp
                 )
+                // 每月存：本周期会清零，所以再给一行「一共存了多少」，
+                // 否则用户会觉得上个月的钱凭空消失了。
+                // 攒够目标本身就是累计口径，不需要再补一行。
+                if (monthly && state.totalSavedCents > 0) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "累计已存 ${Money.pretty(state.totalSavedCents)}",
+                        color = c.mustard,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
         }
 
@@ -524,12 +556,14 @@ private fun SaveAmountDialog(
 fun SavingsEditScreen(
     initialName: String,
     initialTargetCents: Long,
+    initialMode: SavingsMode,
     isNew: Boolean,
-    onSave: (name: String, targetCents: Long, active: Boolean) -> Unit,
+    onSave: (name: String, targetCents: Long, mode: SavingsMode, active: Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     val c = Craft.colors
     var name by remember { mutableStateOf(TextFieldValue(initialName)) }
+    var mode by remember { mutableStateOf(initialMode) }
     var target by remember {
         mutableStateOf(
             if (initialTargetCents > 0) Money.plain(initialTargetCents).replace(",", "") else ""
@@ -540,7 +574,7 @@ fun SavingsEditScreen(
     Column(modifier = Modifier.fillMaxSize().background(c.paper)) {
         CraftTopBar(
             title = if (isNew) "新建攒钱计划" else "编辑计划",
-            subtitle = "设个目标，一点点注满",
+            subtitle = if (mode == SavingsMode.MONTHLY) "每期存一点，水攒成河" else "设个目标，一点点注满",
             onBack = onBack
         )
         Column(modifier = Modifier.padding(horizontal = Space.md)) {
@@ -568,7 +602,36 @@ fun SavingsEditScreen(
                 )
             )
             Spacer(Modifier.height(Space.md))
-            Eyebrow("目标金额")
+
+            // 类型：攒够目标（一次性） / 每月存（长期重复）
+            Eyebrow("类型")
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                SolidPill(
+                    text = "攒够目标",
+                    selected = mode == SavingsMode.TARGET,
+                    onClick = { mode = SavingsMode.TARGET }
+                )
+                SolidPill(
+                    text = "每月存",
+                    selected = mode == SavingsMode.MONTHLY,
+                    onClick = { mode = SavingsMode.MONTHLY }
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (mode == SavingsMode.MONTHLY) {
+                    "每个周期存固定金额，换周期重新算，累计金额会一直保留。"
+                } else {
+                    "存到目标金额就算完成，适合换电脑、旅行这种一次性的。"
+                },
+                color = c.inkFaint,
+                fontSize = 10.sp,
+                lineHeight = 15.sp
+            )
+            Spacer(Modifier.height(Space.md))
+
+            Eyebrow(if (mode == SavingsMode.MONTHLY) "每个周期存多少" else "目标金额")
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = target,
@@ -583,7 +646,13 @@ fun SavingsEditScreen(
                     fontSize = 20.sp
                 ),
                 prefix = { Text("¥", color = c.inkFaint, fontFamily = HandFont) },
-                placeholder = { Text("5000", color = c.inkFaint, fontSize = 14.sp) },
+                placeholder = {
+                    Text(
+                        if (mode == SavingsMode.MONTHLY) "500" else "5000",
+                        color = c.inkFaint,
+                        fontSize = 14.sp
+                    )
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = blockShape(13),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -614,7 +683,12 @@ fun SavingsEditScreen(
                         .clip(pillShape())
                         .background(if (canSave) c.ink else c.line)
                         .clickable(enabled = canSave) {
-                            onSave(name.text.take(20).trim(), Money.parseInput(target) ?: 0L, true)
+                            onSave(
+                                name.text.take(20).trim(),
+                                Money.parseInput(target) ?: 0L,
+                                mode,
+                                true
+                            )
                         },
                     contentAlignment = Alignment.Center
                 ) {

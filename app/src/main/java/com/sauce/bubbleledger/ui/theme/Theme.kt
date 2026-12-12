@@ -80,82 +80,83 @@ data class CraftColors(
 )
 
 val LightCraft = CraftColors(
-    // 动漫手绘方向：底色是奶油纸，卡片是纯白 —— 这样 1.7dp 的墨线描边才立得住。
-    paper = Color(0xFFFDF3E2),
-    paperDeep = Color(0xFFF6E7CB),
+    // 聚流：晨雾一样的浅青灰底 + 纯白卡片。
+    // 主色是「水位线」的蓝绿，支出用珊瑚红，收入用海绿。
+    paper = Color(0xFFEFF7F8),
+    paperDeep = Color(0xFFE2EFF2),
     card = Color(0xFFFFFFFF),
     cardRaised = Color(0xFFFFFFFF),
-    line = Color(0xFFE7D6B4),
-    lineSoft = Color(0xFFF4E8D2),
+    line = Color(0xFFD2E4E8),
+    lineSoft = Color(0xFFE7F1F3),
 
-    ink = Color(0xFF3A332A),
-    inkSoft = Color(0xFF736655),
-    inkFaint = Color(0xFFA3957F),
+    ink = Color(0xFF1F3A42),
+    inkSoft = Color(0xFF4F707B),
+    inkFaint = Color(0xFF8AA6AF),
 
-    // 赭红：暖，用于强调与警示
-    rust = Color(0xFFC2654A),
-    rustDeep = Color(0xFF9A4A31),
-    rustSoft = Color(0xFFF8E5DA),
-    // 麦绿：收成、达成
-    olive = Color(0xFF7A9159),
-    oliveDeep = Color(0xFF566B3C),
-    oliveSoft = Color(0xFFEDF1E0),
-    // 麦穗金：主色，大面积暖黄
-    mustard = Color(0xFFD9A441),
-    mustardSoft = Color(0xFFFBEFCF),
-    slate = Color(0xFF7A8F99),
-    slateSoft = Color(0xFFEDF0F1),
-    plum = Color(0xFF9A7D8B),
-    plumSoft = Color(0xFFF0E8ED),
+    // 珊瑚红：支出 / 警示
+    rust = Color(0xFFE2705A),
+    rustDeep = Color(0xFFB8543F),
+    rustSoft = Color(0xFFFBEAE4),
+    // 海绿：收入 / 达成
+    olive = Color(0xFF3F8F76),
+    oliveDeep = Color(0xFF2C6B58),
+    oliveSoft = Color(0xFFE4F2EC),
+    // 水面蓝：主色
+    mustard = Color(0xFF3FA3B5),
+    mustardSoft = Color(0xFFE3F4F7),
+    slate = Color(0xFF6B8CA6),
+    slateSoft = Color(0xFFE8F0F5),
+    plum = Color(0xFF7E7FA8),
+    plumSoft = Color(0xFFECECF6),
 
-    danger = Color(0xFFB8503A),
-    dangerSoft = Color(0xFFF9E4DD),
-    success = Color(0xFF628044),
-    successSoft = Color(0xFFEAF0DF),
+    danger = Color(0xFFD5533F),
+    dangerSoft = Color(0xFFFAE6E1),
+    success = Color(0xFF3F8F76),
+    successSoft = Color(0xFFE4F2EC),
 
-    glowTop = Color(0xFFFFF6E3),
-    glowBottom = Color(0xFFF8EDD6),
-    shadowTint = Color(0xFF9A8558),
+    glowTop = Color(0xFFE6F4F6),
+    glowBottom = Color(0xFFEFF7F8),
+    shadowTint = Color(0xFF4A6B75),
 )
 
 /**
- * 夜间模式：**暖褐纸底**，不是纯黑。
+ * 夜间模式：**深水底**，不是纯黑。
  *
- * 麦穗主题的夜里应该是灯下的旧纸，而不是关灯的房间——
- * 所以底色带明显的棕黄，卡片只比底色亮一档，靠暖金和赭红提神。
+ * 聚流的夜里像站在水边看倒影：底色是偏青的深墨，卡片略亮一档，
+ * 靠水面蓝和海绿提神。
  */
 val DarkCraft = CraftColors(
-    paper = Color(0xFF2A2317),
-    paperDeep = Color(0xFF201A11),
-    card = Color(0xFF342B1D),
-    cardRaised = Color(0xFF3E3424),
-    line = Color(0xFF52452F),
-    lineSoft = Color(0xFF362D1E),
+    paper = Color(0xFF10262B),
+    paperDeep = Color(0xFF0B1C21),
+    card = Color(0xFF17323A),
+    cardRaised = Color(0xFF1E3D46),
+    line = Color(0xFF2A4C56),
+    lineSoft = Color(0xFF193138),
 
-    ink = Color(0xFFF3ECDD),
-    inkSoft = Color(0xFFC3B69F),
-    inkFaint = Color(0xFF8E8168),
+    ink = Color(0xFFE6F2F4),
+    inkSoft = Color(0xFFA9C4CA),
+    inkFaint = Color(0xFF7898A0),
 
-    rust = Color(0xFFE08D68),
-    rustDeep = Color(0xFFEFA584),
-    rustSoft = Color(0xFF3D2A1C),
-    olive = Color(0xFFA7BE85),
-    oliveDeep = Color(0xFFC3D6A4),
-    oliveSoft = Color(0xFF2A3420),
-    mustard = Color(0xFFE8BE72),
-    mustardSoft = Color(0xFF3A2E18),
-    slate = Color(0xFF9DB2BC),
-    slateSoft = Color(0xFF232B2C),
-    plum = Color(0xFFBE9FB0),
-    plumSoft = Color(0xFF312326),
+    rust = Color(0xFFF09075),
+    rustDeep = Color(0xFFF7A88E),
+    rustSoft = Color(0xFF3A231D),
+    olive = Color(0xFF6FC1A5),
+    oliveDeep = Color(0xFF95D6BE),
+    oliveSoft = Color(0xFF17332A),
+    mustard = Color(0xFF63C4D6),
+    mustardSoft = Color(0xFF143038),
+    slate = Color(0xFF8FB4CC),
+    slateSoft = Color(0xFF152B33),
+    plum = Color(0xFFA9A9D6),
+    plumSoft = Color(0xFF1F2036),
 
-    danger = Color(0xFFE8846A),
-    dangerSoft = Color(0xFF40251B),
-    success = Color(0xFFA7BE85),
-    successSoft = Color(0xFF2A3420),
+    danger = Color(0xFFF08A72),
+    dangerSoft = Color(0xFF3A201B),
+    success = Color(0xFF6FC1A5),
+    successSoft = Color(0xFF17332A),
 
-    glowTop = Color(0xFF2C2417),
-    glowBottom = Color(0xFF1E1810),
+    glowTop = Color(0xFF15303A),
+    glowBottom = Color(0xFF0E2228),
     shadowTint = Color(0xFF000000),
 )
 

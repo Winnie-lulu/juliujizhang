@@ -17,6 +17,24 @@ enum class ExpenseTag { FIXED, VARIABLE }
  */
 enum class FixedMode { FIXED, VARIABLE, METERED }
 
+/**
+ * 攒钱计划的两种类型。
+ * - TARGET：攒够某个目标金额就收工（换电脑 5000）
+ * - MONTHLY：每个周期固定存多少，长期重复（每月存 500）
+ *
+ * 两者的账都由 savings_progress 按周期累计，区别在于读法：
+ * TARGET 看「离目标还差多少」，MONTHLY 看「本周期存够没有」+「累计存了多少」。
+ */
+enum class SavingsMode {
+    TARGET, MONTHLY;
+
+    val label: String
+        get() = when (this) {
+            TARGET -> "攒够目标"
+            MONTHLY -> "每月存"
+        }
+}
+
 /** 一个分类。收入分类与支出分类用 kind 区分。 */
 data class Category(
     val id: Long,
@@ -40,6 +58,16 @@ data class RecordItem(
     val categoryColor: Long,
     val note: String,
     val createdAt: Long,
+    /**
+     * 真正按下保存的时刻（wall clock），只用于「最近」列表排序。
+     *
+     * created_at 是**记账日期**：用户能自己挑，固定支出还会被提前写到未来的
+     * 扣款日（8月25日的房租在 8月1日就生成了）。按它倒序排，那些未来日期的
+     * 固定支出就会永久压在今天刚记的账上面。
+     *
+     * 老账目没有这个值（0），排序时回退到 created_at。
+     */
+    val savedAt: Long = 0,
     val kind: TxKind,
     val tag: ExpenseTag,
     /** 分摊区间（只有水电这种按量缴费才有），闭开区间。 */
@@ -185,21 +213,41 @@ data class FixedItem(
 data class SavingsGoal(
     val id: Long,
     val name: String,
+    /**
+     * TARGET 模式下是总目标；MONTHLY 模式下是**每个周期要存的钱**。
+     * 两种情况都拿它当分母算本周期进度，所以字段没有改名。
+     */
     val targetCents: Long,
     val sort: Int,
-    val active: Boolean
+    val active: Boolean,
+    val mode: SavingsMode = SavingsMode.TARGET
 )
 
 /** 攒钱计划在某周期的状态。 */
 data class SavingsState(
     val goal: SavingsGoal,
+    /** 本周期存进去的钱。 */
     val savedCents: Long,
-    val done: Boolean
+    val done: Boolean,
+    /** 这个计划从建立到现在一共存了多少（跨周期累加）。 */
+    val totalSavedCents: Long = 0
 ) {
+    /**
+     * 用来和 targetCents 比的那个数。
+     *
+     * - 「攒够目标」看**累计**：5000 的电脑要攒好几个月，如果每个周期清零，
+     *   进度永远停在个位数，「达成」也永远不会亮。
+     * - 「每月存」看**本周期**：这个类型本身就是每期重新算。
+     */
+    val effectiveSavedCents: Long
+        get() = if (goal.mode == SavingsMode.MONTHLY) savedCents else totalSavedCents
+
     val progress: Float
         get() = if (goal.targetCents <= 0) 0f
-        else (savedCents.toFloat() / goal.targetCents).coerceIn(0f, 1f)
-    val reached: Boolean get() = goal.targetCents > 0 && savedCents >= goal.targetCents
+        else (effectiveSavedCents.toFloat() / goal.targetCents).coerceIn(0f, 1f)
+
+    val reached: Boolean
+        get() = goal.targetCents > 0 && effectiveSavedCents >= goal.targetCents
 }
 
 /** 桌面小组件需要的快照。 */

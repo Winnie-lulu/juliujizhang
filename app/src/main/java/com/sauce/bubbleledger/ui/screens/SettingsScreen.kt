@@ -151,7 +151,7 @@ fun SettingsScreen(
                     text = when (state.themeMode) {
                         Prefs.THEME_DARK -> "夜间是暖褐纸底，不是纯黑，看久了不刺眼。"
                         Prefs.THEME_SYSTEM -> "跟着手机的深色开关走，白天纸黄、夜里暖褐。"
-                        else -> "日间是麦穗纸黄底 —— 这是默认的样子，不会跟着手机变。"
+                        else -> "日间是晨雾青底 —— 这是默认的样子，不会跟着手机变。"
                     },
                     color = c.inkFaint,
                     fontSize = 9.sp,
@@ -247,7 +247,7 @@ fun SettingsScreen(
                 SoftDivider(startIndent = 46.dp)
                 RowItem(
                     icon = Doodle.Receipt,
-                    title = "关于麦穗记账",
+                    title = "关于聚流记账",
                     value = "版本 7.7",
                     onClick = onOpenAbout
                 )
@@ -274,7 +274,7 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "长按桌面空白处 → 小组件 → 麦穗记账",
+                            text = "长按桌面空白处 → 小组件 → 聚流记账",
                             color = c.inkSoft,
                             fontSize = 9.sp
                         )
@@ -297,10 +297,10 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                WheatMark(size = 14.dp, color = c.mustard)
+                WheatMark(size = 14.dp)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "麦穗记账 · 只存在这台手机上",
+                    text = "聚流记账 · 只存在这台手机上",
                     color = c.inkFaint,
                     fontSize = 9.sp
                 )
@@ -385,10 +385,10 @@ private fun ThemeSwatch(
 /** 一小块缩略页面：底色 + 一条金色标题线 + 两条墨线。 */
 @Composable
 private fun ModePreview(mode: Int) {
-    val lightBg = Color(0xFFFAF6EC)
-    val lightLine = Color(0xFFE8DCC4)
-    val darkBg = Color(0xFF2A2317)
-    val darkLine = Color(0xFF52452F)
+    val lightBg = Color(0xFFEFF7F8)
+    val lightLine = Color(0xFFD2E4E8)
+    val darkBg = Color(0xFF10262B)
+    val darkLine = Color(0xFF2A4C56)
 
     @Composable
     fun page(bg: Color, line: Color, accent: Color, modifier: Modifier = Modifier) {
@@ -437,22 +437,22 @@ private fun ModePreview(mode: Int) {
     ) {
         when (mode) {
             Prefs.THEME_LIGHT -> page(
-                lightBg, lightLine, Color(0xFFD9A441), Modifier.weight(1f)
+                lightBg, lightLine, Color(0xFF3FA3B5), Modifier.weight(1f)
             )
 
             Prefs.THEME_DARK -> page(
-                darkBg, darkLine, Color(0xFFE8BE72), Modifier.weight(1f)
+                darkBg, darkLine, Color(0xFF63C4D6), Modifier.weight(1f)
             )
 
             else -> {
-                page(lightBg, lightLine, Color(0xFFD9A441), Modifier.weight(1f))
+                page(lightBg, lightLine, Color(0xFF3FA3B5), Modifier.weight(1f))
                 Box(
                     modifier = Modifier
                         .width(1.dp)
                         .fillMaxHeight()
                         .background(Craft.colors.line)
                 )
-                page(darkBg, darkLine, Color(0xFFE8BE72), Modifier.weight(1f))
+                page(darkBg, darkLine, Color(0xFF63C4D6), Modifier.weight(1f))
             }
         }
     }
@@ -706,18 +706,18 @@ fun AboutScreen(onBack: () -> Unit) {
                         .background(c.mustardSoft),
                     contentAlignment = Alignment.Center
                 ) {
-                    WheatMark(size = 26.dp, color = c.mustard)
+                    WheatMark(size = 26.dp)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "麦穗记账",
+                        text = "聚流记账",
                         color = c.ink,
                         fontFamily = HandFont,
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Medium
                     )
-                    Text(text = "版本 7.7", color = c.inkFaint, fontSize = 10.sp)
+                    Text(text = "版本 8.5", color = c.inkFaint, fontSize = 10.sp)
                 }
             }
             Spacer(Modifier.height(14.dp))

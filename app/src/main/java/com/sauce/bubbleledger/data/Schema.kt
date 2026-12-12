@@ -63,6 +63,8 @@ internal object Schema {
         addColumnIfMissing(db, "records", "amount_cents", "INTEGER NOT NULL DEFAULT 0")
         addColumnIfMissing(db, "records", "category_id", "INTEGER NOT NULL DEFAULT 0")
         addColumnIfMissing(db, "records", "created_at", "INTEGER NOT NULL DEFAULT 0")
+        // 保存时刻，只用于「最近」排序（见 RecordItem.savedAt）
+        addColumnIfMissing(db, "records", "saved_at", "INTEGER NOT NULL DEFAULT 0")
         addColumnIfMissing(db, "records", "kind", "INTEGER NOT NULL DEFAULT 0")
         addColumnIfMissing(db, "records", "tag", "INTEGER NOT NULL DEFAULT 1")
         addColumnIfMissing(db, "records", "spread_start", "INTEGER")
@@ -96,11 +98,33 @@ internal object Schema {
         addColumnIfMissing(db, "savings_goals", "target_cents", "INTEGER NOT NULL DEFAULT 0")
         addColumnIfMissing(db, "savings_goals", "sort", "INTEGER NOT NULL DEFAULT 0")
         addColumnIfMissing(db, "savings_goals", "active", "INTEGER NOT NULL DEFAULT 1")
+        // 0 = 攒够目标，1 = 每月存（旧计划默认按目标金额）
+        addColumnIfMissing(db, "savings_goals", "mode", "INTEGER NOT NULL DEFAULT 0")
         addColumnIfMissing(db, "savings_progress", "saved_cents", "INTEGER NOT NULL DEFAULT 0")
+
+        // 老账目补「保存时刻」：
+        //   · 普通账目：没有别的线索，就按记账日期当作保存日期；
+        //   · 日期在未来的（固定支出提前写进未来扣款日）：压到昨天，
+        //     否则它们会永远排在今天刚记的账前面——这正是用户抱怨的那个顺序问题。
+        runCatching {
+            val now = System.currentTimeMillis()
+            db.execSQL(
+                """
+                UPDATE records SET saved_at = CASE
+                    WHEN created_at > ? THEN ? - 86400000
+                    ELSE created_at END
+                WHERE saved_at = 0 AND created_at > 0
+                """.trimIndent(),
+                arrayOf<Any>(now, now)
+            )
+        }
 
         // 索引（旧库可能没建）
         runCatching {
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_records_created ON records(created_at)")
+        }
+        runCatching {
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_records_saved ON records(saved_at)")
         }
         runCatching {
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_records_category ON records(category_id)")
@@ -237,6 +261,7 @@ internal object Schema {
                 category_id INTEGER NOT NULL,
                 note TEXT NOT NULL DEFAULT '',
                 created_at INTEGER NOT NULL,
+                saved_at INTEGER NOT NULL DEFAULT 0,
                 kind INTEGER NOT NULL DEFAULT 0,
                 tag INTEGER NOT NULL DEFAULT 1,
                 spread_start INTEGER,
@@ -313,7 +338,8 @@ internal object Schema {
                 name TEXT NOT NULL,
                 target_cents INTEGER NOT NULL,
                 sort INTEGER NOT NULL DEFAULT 0,
-                active INTEGER NOT NULL DEFAULT 1
+                active INTEGER NOT NULL DEFAULT 1,
+                mode INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )

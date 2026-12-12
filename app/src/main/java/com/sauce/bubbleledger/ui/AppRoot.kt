@@ -36,12 +36,14 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import com.sauce.bubbleledger.data.FixedItem
+import com.sauce.bubbleledger.data.SavingsMode
 import com.sauce.bubbleledger.data.TxKind
 import com.sauce.bubbleledger.ui.icons.Doodle
 import com.sauce.bubbleledger.ui.icons.DoodleIcon
@@ -97,7 +99,14 @@ fun AppRoot(vm: LedgerViewModel) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.paper)
+            // 像从水面往上看：顶部亮、底部沉，比纯色底更有纵深
+            .background(
+                Brush.verticalGradient(
+                    0f to c.glowTop,
+                    0.55f to c.paper,
+                    1f to c.paperDeep
+                )
+            )
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {        when (val current = route) {
             is Route.Income -> IncomeScreen(
@@ -179,9 +188,12 @@ fun AppRoot(vm: LedgerViewModel) {
                 SavingsEditScreen(
                     initialName = existing?.goal?.name ?: "",
                     initialTargetCents = existing?.goal?.targetCents ?: 0L,
+                    initialMode = existing?.goal?.mode ?: SavingsMode.TARGET,
                     isNew = current.goalId == null,
-                    onSave = { name, target, active ->
-                        vm.saveSavingsGoal(current.goalId, name, target, active) { vm.back() }
+                    onSave = { name, target, mode, active ->
+                        vm.saveSavingsGoal(current.goalId, name, target, mode, active) {
+                            vm.back()
+                        }
                     },
                     onBack = { vm.back() }
                 )
@@ -319,7 +331,7 @@ private fun CraftBottomBar(
             right.forEach { TabItem(it, current, onSelect, Modifier.weight(1f)) }
         }
 
-        // 中间：凸起圆钮，麦穗金渐变（不用墨黑）
+        // 中间：凸起圆钮，水面青到深水的渐变（不用墨黑）
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -328,16 +340,16 @@ private fun CraftBottomBar(
                 .shadow(
                     elevation = 12.dp,
                     shape = CircleShape,
-                    ambientColor = c.rustDeep.copy(alpha = 0.35f),
-                    spotColor = c.rustDeep.copy(alpha = 0.35f)
+                    ambientColor = c.mustard.copy(alpha = 0.35f),
+                    spotColor = c.mustard.copy(alpha = 0.35f)
                 )
                 .clip(CircleShape)
                 .background(
                     Brush.verticalGradient(
-                        listOf(c.mustard, c.rust.copy(alpha = 0.92f))
+                        listOf(c.mustard, lerp(c.mustard, c.ink, 0.28f))
                     )
                 )
-                .border(2.5.dp, c.paper, CircleShape)
+                .border(2.dp, c.card, CircleShape)
                 .clickable(onClick = onAdd),
             contentAlignment = Alignment.Center
         ) {

@@ -78,7 +78,7 @@ fun MineScreen(
                     .padding(start = Space.md, end = Space.md, top = Space.xs, bottom = Space.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                WheatMark(size = 26.dp, color = c.rustDeep)
+                WheatMark(size = 26.dp)
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(
@@ -295,7 +295,7 @@ fun MineScreen(
                     SoftDivider(startIndent = 46.dp)
                     ToolRow(
                         icon = Doodle.Sparkle,
-                        title = "关于麦穗记账",
+                        title = "关于聚流记账",
                         sub = "版本 7.7 · 数据只在本机",
                         onClick = onOpenAbout
                     )
@@ -310,10 +310,10 @@ fun MineScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                WheatMark(size = 13.dp, color = c.mustard)
+                WheatMark(size = 13.dp)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "麦穗记账 · 7.7",
+                    text = "聚流记账 · 8.5",
                     color = c.inkFaint,
                     fontSize = 9.sp
                 )

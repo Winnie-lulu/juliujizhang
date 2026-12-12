@@ -221,13 +221,16 @@ class LedgerRepository(context: Context) {
         spreadStart: LocalDate? = null,
         spreadEnd: LocalDate? = null,
         fixedId: Long? = null,
-        fixedPeriod: String? = null
+        fixedPeriod: String? = null,
+        /** 保存时刻，默认就是现在。固定支出生成的账可以传更早的时间，让它别霸占「最近」。 */
+        savedAt: Long = System.currentTimeMillis()
     ): Long {
         val values = ContentValues().apply {
             put("amount_cents", amountCents)
             put("category_id", categoryId)
             put("note", note)
             put("created_at", createdAt)
+            put("saved_at", savedAt)
             put("kind", kind.ordinal)
             put("tag", tag.ordinal)
             if (spreadStart != null) put("spread_start", CycleMath.startMillis(spreadStart))
@@ -537,7 +540,7 @@ class LedgerRepository(context: Context) {
 
     fun savingsGoals(includeInactive: Boolean = false): List<SavingsGoal> {
         val sql = buildString {
-            append("SELECT id, name, target_cents, sort, active FROM savings_goals")
+            append("SELECT id, name, target_cents, sort, active, mode FROM savings_goals")
             if (!includeInactive) append(" WHERE active = 1")
             append(" ORDER BY sort ASC, id ASC")
         }
@@ -546,7 +549,11 @@ class LedgerRepository(context: Context) {
         }
     }
 
-    fun insertSavingsGoal(name: String, targetCents: Long): Long {
+    fun insertSavingsGoal(
+        name: String,
+        targetCents: Long,
+        mode: SavingsMode = SavingsMode.TARGET
+    ): Long {
         val db = helper.writable
         val nextSort = db.rawQuery("SELECT IFNULL(MAX(sort), 0) + 1 FROM savings_goals", null)
             .use { if (it.moveToFirst()) it.getInt(0) else 1 }
@@ -555,16 +562,24 @@ class LedgerRepository(context: Context) {
             put("target_cents", targetCents)
             put("sort", nextSort)
             put("active", 1)
+            put("mode", mode.ordinal)
         }
         fillRequiredColumns(db, "savings_goals", values)
         return db.insertOrThrow("savings_goals", null, values)
     }
 
-    fun updateSavingsGoal(id: Long, name: String, targetCents: Long, active: Boolean) {
+    fun updateSavingsGoal(
+        id: Long,
+        name: String,
+        targetCents: Long,
+        active: Boolean,
+        mode: SavingsMode
+    ) {
         val values = ContentValues().apply {
             put("name", name)
             put("target_cents", targetCents)
             put("active", if (active) 1 else 0)
+            put("mode", mode.ordinal)
         }
         helper.writable.update("savings_goals", values, "id = ?", arrayOf(id.toString()))
     }
@@ -579,6 +594,13 @@ class LedgerRepository(context: Context) {
         helper.readable.rawQuery(
             "SELECT goal_id, saved_cents FROM savings_progress WHERE cycle_key = ?",
             arrayOf(cycleKey)
+        ).use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), c.getLong(1)) } }
+
+    /** 每个计划跨所有周期的累计存入（MONTHLY 模式用来展示长期成果）。 */
+    fun savingsTotals(): Map<Long, Long> =
+        helper.readable.rawQuery(
+            "SELECT goal_id, SUM(saved_cents) FROM savings_progress GROUP BY goal_id",
+            null
         ).use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), c.getLong(1)) } }
 
     fun setSavingsProgress(goalId: Long, cycleKey: String, savedCents: Long) {
@@ -627,6 +649,7 @@ class LedgerRepository(context: Context) {
             categoryColor = getLong(getColumnIndexOrThrow("cat_color")),
             note = getString(getColumnIndexOrThrow("note")) ?: "",
             createdAt = getLong(getColumnIndexOrThrow("created_at")),
+            savedAt = getLong(getColumnIndexOrThrow("saved_at")),
             kind = TxKind.entries.getOrElse(getInt(getColumnIndexOrThrow("kind"))) { TxKind.EXPENSE },
             tag = ExpenseTag.entries.getOrElse(getInt(getColumnIndexOrThrow("tag"))) {
                 ExpenseTag.VARIABLE
@@ -657,12 +680,15 @@ class LedgerRepository(context: Context) {
         name = getString(getColumnIndexOrThrow("name")),
         targetCents = getLong(getColumnIndexOrThrow("target_cents")),
         sort = getInt(getColumnIndexOrThrow("sort")),
-        active = getInt(getColumnIndexOrThrow("active")) == 1
+        active = getInt(getColumnIndexOrThrow("active")) == 1,
+        mode = SavingsMode.entries.getOrElse(getInt(getColumnIndexOrThrow("mode"))) {
+            SavingsMode.TARGET
+        }
     )
 
     companion object {
         private const val BASE_RECORD_SELECT = """
-            SELECT r.id, r.amount_cents, r.category_id, r.note, r.created_at,
+            SELECT r.id, r.amount_cents, r.category_id, r.note, r.created_at, r.saved_at,
                    r.kind, r.tag, r.spread_start, r.spread_end,
                    r.fixed_id, r.fixed_period,
                    IFNULL(c.name, '已删除') AS cat_name,

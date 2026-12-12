@@ -84,7 +84,7 @@ fun IncomeScreen(
                     .padding(start = Space.md, end = Space.md, top = Space.xs, bottom = Space.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                WheatMark(size = 26.dp, color = c.rustDeep)
+                WheatMark(size = 26.dp)
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(

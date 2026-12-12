@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  自适应启动图标。
-  background = PIL 画的手工纸（纤维 + 颗粒 + 压角）；
-  foreground = Twemoji 的「稻穗」(CC-BY 4.0)，转成 VectorDrawable，
-               保证任意尺寸都锐利 —— 之前用程序模拟笔触，
-               笔画会变成「两头尖的香肠」，很难看。
-  monochrome = 同一素材，系统主题图标会自动取剪影上色。
+  自适应启动图标 · 聚流。
+
+  foreground = 用户提供的水彩徽章（水滴汇入江流），已裁成圆形、去掉外圈白底
+               和右下角水印，画在 432px 画布中央占 70%（约 302px），
+               这样任何启动器遮罩（圆角方 / 圆形）都不会切到圆环。
+
+  background = 近白到浅水的极淡渐变，让白底徽章有落点又能读清圆环。
+
+  monochrome = 圆环 + 水滴的剪影，供 Android 13 主题图标取色。
 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_paper" />
-    <foreground android:drawable="@drawable/ic_sheaf_twemoji" />
-    <monochrome android:drawable="@drawable/ic_sheaf_twemoji" />
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_water" />
+    <monochrome android:drawable="@drawable/ic_launcher_mono" />
 </adaptive-icon>

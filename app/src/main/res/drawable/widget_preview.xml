@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 小组件选择器预览图（4:2）。麦穗暖黄主题。 -->
+<!-- 小组件选择器预览图（4:2）。聚流 · 水意象。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="250dp"
     android:height="110dp"
@@ -8,41 +8,20 @@
 
     <!-- 卡片底 -->
     <path
-        android:fillColor="#FFFCF4"
+        android:fillColor="#FFFFFF"
         android:pathData="M16,0 L234,0 A16,16 0 0 1 250,16 L250,94 A16,16 0 0 1 234,110 L16,110 A16,16 0 0 1 0,94 L0,16 A16,16 0 0 1 16,0 Z" />
 
-    <!-- 麦穗标识（左上）：24 网格缩放到 28dp，位于 (11,8) -->
-    <group
-        android:scaleX="1.17"
-        android:scaleY="1.17"
-        android:translateX="11"
-        android:translateY="8">
-        <path
-            android:pathData="M12.014 21.514v-3.75M5.93 9.504l-.43 1.604a4.986 4.986 0 0 0 3.524 6.105q1.495.402 2.99.801v-3.44a4.98 4.98 0 0 0-3.676-4.426z"
-            android:fillColor="#00000000"
-            android:strokeColor="#D9A441"
-            android:strokeWidth="1.9"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M13.744 11.164a4.9 4.9 0 0 0 1.433-3.46a4.88 4.88 0 0 0-1.433-3.46l-1.73-1.73l-1.73 1.73a4.9 4.9 0 0 0-1.433 3.46a4.9 4.9 0 0 0 1.433 3.46"
-            android:fillColor="#00000000"
-            android:strokeColor="#D9A441"
-            android:strokeWidth="1.9"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="m18.099 9.504l.43 1.604a4.986 4.986 0 0 1-3.525 6.105l-2.99.801v-3.44a4.98 4.98 0 0 1 3.677-4.426z"
-            android:fillColor="#00000000"
-            android:strokeColor="#D9A441"
-            android:strokeWidth="1.9"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-    </group>
+    <!-- 品牌水滴（左上） -->
+    <path
+        android:fillColor="#3FA3B5"
+        android:pathData="M24,10
+            C24,10 17,21 17,26
+            A7,7 0 1 0 31,26
+            C31,21 24,10 24,10 Z" />
 
     <!-- 右上加号圆 -->
     <path
-        android:fillColor="#C2654A"
+        android:fillColor="#D5533F"
         android:pathData="M225,16 m-13,0 a13,13 0 1 0 26,0 a13,13 0 1 0 -26,0 Z" />
     <path
         android:pathData="M225,10 v12 M219,16 h12"
@@ -50,17 +29,17 @@
         android:strokeWidth="2.2"
         android:strokeLineCap="round" />
 
-    <!-- 数字占位（暖墨） -->
-    <path android:fillColor="#3A332A" android:pathData="M16,46 L16,76 L28,76 L28,46 Z" />
-    <path android:fillColor="#3A332A" android:pathData="M36,46 L36,76 L48,76 L48,46 Z" />
-    <path android:fillColor="#3A332A" android:pathData="M56,53 L56,76 L68,76 L68,53 Z" />
-    <path android:fillColor="#3A332A" android:pathData="M76,60 L76,76 L88,76 L88,60 Z" />
+    <!-- 数字占位 -->
+    <path android:fillColor="#1F3A42" android:pathData="M16,46 L16,76 L28,76 L28,46 Z" />
+    <path android:fillColor="#1F3A42" android:pathData="M36,46 L36,76 L48,76 L48,46 Z" />
+    <path android:fillColor="#1F3A42" android:pathData="M56,53 L56,76 L68,76 L68,53 Z" />
+    <path android:fillColor="#1F3A42" android:pathData="M76,60 L76,76 L88,76 L88,60 Z" />
 
     <!-- 进度条 -->
     <path
-        android:fillColor="#F2EAD8"
+        android:fillColor="#DCEDF0"
         android:pathData="M16,88 L234,88 A4,4 0 0 1 234,96 L16,96 A4,4 0 0 1 16,88 Z" />
     <path
-        android:fillColor="#D9A441"
+        android:fillColor="#3FA3B5"
         android:pathData="M16,88 L92,88 A4,4 0 0 1 92,96 L16,96 A4,4 0 0 1 16,88 Z" />
 </vector>

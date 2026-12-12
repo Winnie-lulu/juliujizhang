@@ -56,21 +56,20 @@ import com.sauce.bubbleledger.ui.theme.sheetShape
  * 这是全 App 的标志性形状，替代 Material 的均匀圆角卡片。
  */
 /**
- * 纸片卡：**动漫手绘**的基础单元。
+ * 卡片：**水面**质感。
  *
- * 三个关键手法：
- *  1. 一圈可见的**墨线描边**（不是 1dp 淡灰线，而是 1.7dp 暖墨，透明度 0.72）——
- *     手绘/漫画里的物体都有明确轮廓，这是最直接的“非模板”信号；
- *  2. 不对称大圆角（左上、右下更圆），像随手撕下来的一张纸；
- *  3. 底部一层**硬投影**（无模糊、偏移 3dp），做出贴纸浮起来的错觉。
+ * 和之前的「墨线纸片」不同，水的形象是干净、通透、边缘柔和：
+ *  · 描边退成一圈极淡的冷色线（不再是 1.7dp 墨线）；
+ *  · 圆角更大，转角接近水滴；
+ *  · 只保留一层柔和投影，让卡片像浮在水面上。
  */
 @Composable
 fun SheetCard(
     modifier: Modifier = Modifier,
     alt: Boolean = false,
     color: Color = Craft.colors.card,
-    corner: Dp = 26.dp,
-    tight: Dp = 9.dp,
+    corner: Dp = 28.dp,
+    tight: Dp = 10.dp,
     elevated: Boolean = false,
     padding: Dp = Space.md,
     content: @Composable ColumnScope.() -> Unit
@@ -81,45 +80,31 @@ fun SheetCard(
     } else {
         RoundedCornerShape(topStart = corner, topEnd = tight, bottomEnd = corner, bottomStart = tight)
     }
-    val shadowOffset = 3.dp
 
     Column(
         modifier = modifier
-            // 硬投影画在裁剪之外：drawBehind 在 clip 之前，所以不会被圆角切掉
-            .drawBehind {
-                val dy = shadowOffset.toPx()
-                val path = Path().apply {
-                    val r = corner.toPx()
-                    val t = tight.toPx()
-                    addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = dy,
-                            right = size.width,
-                            bottom = size.height + dy,
-                            topLeftCornerRadius = CornerRadius(if (alt) t else r),
-                            topRightCornerRadius = CornerRadius(if (alt) r else t),
-                            bottomRightCornerRadius = CornerRadius(if (alt) t else r),
-                            bottomLeftCornerRadius = CornerRadius(if (alt) r else t)
-                        )
-                    )
-                }
-                drawPath(path, c.ink.copy(alpha = 0.10f))
-            }
             .then(
                 if (elevated) {
                     Modifier.shadow(
-                        elevation = 6.dp,
+                        elevation = 14.dp,
                         shape = shape,
                         clip = false,
-                        ambientColor = c.shadowTint.copy(alpha = 0.18f),
-                        spotColor = c.shadowTint.copy(alpha = 0.22f)
+                        ambientColor = c.shadowTint.copy(alpha = 0.10f),
+                        spotColor = c.shadowTint.copy(alpha = 0.14f)
                     )
-                } else Modifier
+                } else {
+                    Modifier.shadow(
+                        elevation = 3.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = c.shadowTint.copy(alpha = 0.06f),
+                        spotColor = c.shadowTint.copy(alpha = 0.08f)
+                    )
+                }
             )
             .clip(shape)
             .background(color)
-            .border(1.7.dp, c.ink.copy(alpha = 0.72f), shape)
+            .border(1.dp, c.line.copy(alpha = 0.9f), shape)
             .padding(padding),
         content = content
     )
@@ -138,7 +123,7 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = Craft.co
     )
 }
 
-/** 区块标题：左侧一道短竖线 + 楷体标题。 */
+/** 区块标题：左侧一枚水滴点 + 楷体标题。 */
 @Composable
 fun SectionHeading(
     title: String,
@@ -152,9 +137,9 @@ fun SectionHeading(
     ) {
         Box(
             modifier = Modifier
-                .size(width = 3.dp, height = 15.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(c.rust)
+                .size(width = 9.dp, height = 9.dp)
+                .clip(CircleShape)
+                .background(c.mustard)
         )
         Spacer(Modifier.width(9.dp))
         Text(
