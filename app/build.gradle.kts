@@ -12,8 +12,8 @@ android {
         applicationId = "com.sauce.bubbleledger"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
-        versionName = "7.7"
+        versionCode = 35
+        versionName = "8.5"
         resourceConfigurations += listOf("zh", "en")
     }
 
