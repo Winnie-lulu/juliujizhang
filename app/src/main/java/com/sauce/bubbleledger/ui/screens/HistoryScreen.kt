@@ -22,21 +22,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sauce.bubbleledger.data.CategorySpend
 import com.sauce.bubbleledger.data.CycleSummary
 import com.sauce.bubbleledger.data.Money
 import com.sauce.bubbleledger.ui.UiState
 import com.sauce.bubbleledger.ui.components.CraftBar
 import com.sauce.bubbleledger.ui.components.EmptyBlock
 import com.sauce.bubbleledger.ui.components.Eyebrow
+import com.sauce.bubbleledger.ui.components.IconTile
 import com.sauce.bubbleledger.ui.components.MoneyText
 import com.sauce.bubbleledger.ui.components.SectionHeading
 import com.sauce.bubbleledger.ui.components.SheetCard
 import com.sauce.bubbleledger.ui.components.SoftDivider
 import com.sauce.bubbleledger.ui.icons.Doodle
 import com.sauce.bubbleledger.ui.icons.DoodleIcon
+import com.sauce.bubbleledger.ui.icons.iconForCategory
 import com.sauce.bubbleledger.ui.theme.Craft
 import com.sauce.bubbleledger.ui.theme.HandFont
 import com.sauce.bubbleledger.ui.theme.MoneyStyle
@@ -164,6 +168,38 @@ fun HistoryScreen(
                         PairCompare(chart)
                     } else {
                         SpendChart(items = chart)
+                    }
+                }
+            }
+        }
+
+        // ---------- 全周期分类（放在「每个周期」前面） ----------
+        item {
+            SectionHeading(
+                title = "全周期",
+                modifier = Modifier.padding(
+                    start = Space.md, end = Space.md,
+                    top = Space.md, bottom = Space.xs
+                ),
+                trailing = {
+                    if (state.allTimeBreakdown.isNotEmpty()) {
+                        Text(
+                            text = "共 ${state.allTimeBreakdown.sumOf { it.count }} 笔",
+                            color = c.inkFaint,
+                            fontSize = 9.sp
+                        )
+                    }
+                }
+            )
+        }
+        if (state.allTimeBreakdown.isNotEmpty()) {
+            item {
+                Box(modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs)) {
+                    SheetCard(alt = true, padding = Space.md) {
+                        state.allTimeBreakdown.take(8).forEachIndexed { i, item ->
+                            if (i > 0) Spacer(Modifier.height(13.dp))
+                            AllTimeCategoryRow(item)
+                        }
                     }
                 }
             }
@@ -315,6 +351,51 @@ private fun SpendChart(items: List<CycleSummary>) {
                 )
             }
         }
+    }
+}
+
+/** 全周期分类一行：图标 / 名称 / 笔数 / 金额 / 占比条。不显示月预算（那是按周期的）。 */
+@Composable
+private fun AllTimeCategoryRow(item: CategorySpend) {
+    val c = Craft.colors
+    val tint = Color(item.category.color)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconTile(
+            icon = iconForCategory(item.category.name, item.category.icon),
+            tint = tint,
+            size = 34.dp
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = item.category.name,
+                    color = c.ink,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(text = "${item.count}", color = c.inkFaint, fontSize = 8.sp)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = Money.pretty(item.totalCents),
+                    color = c.ink,
+                    style = MoneyStyle.copy(fontSize = 12.sp)
+                )
+            }
+            Spacer(Modifier.height(5.dp))
+            CraftBar(
+                fraction = item.share.coerceAtLeast(0.02f),
+                height = 4.dp,
+                fillColor = tint
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = "${(item.share * 100).toInt()}%",
+            color = c.inkFaint,
+            fontSize = 8.sp
+        )
     }
 }
 

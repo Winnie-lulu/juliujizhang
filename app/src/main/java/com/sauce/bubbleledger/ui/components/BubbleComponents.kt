@@ -236,9 +236,13 @@ fun MoneyText(
     color: Color = Craft.colors.ink,
     showSign: Boolean = false
 ) {
+    val negative = cents < 0
     Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
         Text(
-            text = if (cents < 0 && !showSign) "" else "¥",
+            // 负数时把减号跟 ¥ 一起放在数字前面：−¥1,234.50。
+            // 原先这里是 if (cents < 0 && !showSign) ""，而下面又用 abs(cents)，
+            // 两个抵消下来负号整个没了 —— 「待花」变成负数时会显示成正数。
+            text = if (negative) "−¥" else "¥",
             color = color.copy(alpha = 0.55f),
             fontFamily = HandFont,
             fontSize = (fontSize * 0.5f).sp,

@@ -313,7 +313,7 @@ fun MineScreen(
                 WheatMark(size = 13.dp)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "聚流记账 · 8.5",
+                    text = "聚流记账 · 8.6",
                     color = c.inkFaint,
                     fontSize = 9.sp
                 )

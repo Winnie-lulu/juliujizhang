@@ -59,6 +59,12 @@ data class UiState(
     val expenseCategories: List<Category> = emptyList(),
     val incomeCategories: List<Category> = emptyList(),
     val usage: Map<Long, CategoryUsage> = emptyMap(),
+
+    /** 最近一个账期（本周期）每个分类的笔数与金额 —— 支出页「花在哪儿」和分类页的用量用它。 */
+    val cycleUsage: Map<Long, CategoryUsage> = emptyMap(),
+
+    /** 全周期（所有历史账目合计）的分类支出 —— 历史页顶部的「全周期」用它。 */
+    val allTimeBreakdown: List<CategorySpend> = emptyList(),
     val cycle: Cycle = CycleMath.cycleFor(LocalDate.now(), 10),
     val startDay: Int = 10,
     val budgetCents: Long = 0L,
@@ -254,6 +260,30 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
 
         // 历史
         val allRecords = repo.allRecords()
+
+        // 全周期分类：不按周期切，分摊账按原始金额整笔计入 —— 「全周期」就该是这笔钱的全貌
+        val allExpenses = allRecords.filter { it.kind == TxKind.EXPENSE }
+        val allTimeTotal = allExpenses.sumOf { it.amountCents }
+        val allTimeBreakdown = allExpenses.groupBy { it.categoryId }.map { (catId, rs) ->
+            val first = rs.first()
+            val cat = catById[catId] ?: Category(
+                catId, first.categoryName, first.categoryIcon, first.categoryColor,
+                Int.MAX_VALUE, true, first.kind, 0
+            )
+            val sub = rs.sumOf { it.amountCents }
+            CategorySpend(
+                category = cat,
+                totalCents = sub,
+                count = rs.size,
+                share = if (allTimeTotal > 0) sub.toFloat() / allTimeTotal else 0f
+            )
+        }.sortedByDescending { it.totalCents }
+
+        // 最近一个账期（本周期）每个分类的笔数与金额 —— 分类页的用量显示用它
+        val cycleUsage = touching.groupBy { it.categoryId }.map { (catId, rs) ->
+            catId to CategoryUsage(count = rs.size, totalCents = rs.sumOf { amountOf(it) })
+        }.toMap()
+
         // 按周期分组。
         // 注意：分摊记录（水电）会跨好几个月，只按 createdAt 归到「记账那天所在的周期」
         // 会让后面每个周期都看不到它。必须把它塞进它真正覆盖的每个周期。
@@ -331,6 +361,8 @@ class LedgerViewModel(app: Application) : AndroidViewModel(app) {
             expenseCategories = repo.expenseCategories(),
             incomeCategories = repo.incomeCategories(),
             usage = repo.categoryUsage(),
+            cycleUsage = cycleUsage,
+            allTimeBreakdown = allTimeBreakdown,
             cycle = cycle,
             startDay = startDay,
             themeMode = repo.prefs.themeMode,

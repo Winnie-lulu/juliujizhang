@@ -717,7 +717,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Medium
                     )
-                    Text(text = "版本 8.5", color = c.inkFaint, fontSize = 10.sp)
+                    Text(text = "版本 8.6", color = c.inkFaint, fontSize = 10.sp)
                 }
             }
             Spacer(Modifier.height(14.dp))

@@ -178,7 +178,18 @@ fun ExpenseScreen(
                 SectionHeading(
                     title = "花在哪儿",
                     modifier = Modifier.padding(start = Space.md, end = Space.md, top = Space.md),
-                    trailing = { GhostPill("分类", { onOpenCategories() }, icon = Doodle.Palette) }
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // 把周期写在标题旁：这组数只算最近一个账期，不是全部历史
+                            Text(
+                                text = state.cycle.shortLabel,
+                                color = c.inkFaint,
+                                fontSize = 9.sp
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            GhostPill("分类", { onOpenCategories() }, icon = Doodle.Palette)
+                        }
+                    }
                 )
             }
             item {
@@ -293,6 +304,9 @@ private fun HeroBlock(
     val c = Craft.colors
     val over = state.overBudget
     val hasBudget = state.hasBudget
+    // 已花没超预算，但把待扣的固定支出算进去就变负了 —— 一样是「不够花」，
+    // 得跟超预算一样用红色，不能悄悄显示个负数还标成「能花」。
+    val shortfall = hasBudget && state.availableCents < 0
 
     Box(modifier = Modifier.fillMaxWidth()) {
         // 背景带：绝对定位，不参与 Box 尺寸计算
@@ -384,6 +398,7 @@ private fun HeroBlock(
                     text = when {
                         !hasBudget -> "本周期已花"
                         over -> "超出预算"
+                        shortfall -> "扣掉待扣后还差"
                         state.pendingFixedCents > 0 -> "扣掉待扣后能花"
                         else -> "还能花"
                     },
@@ -394,7 +409,7 @@ private fun HeroBlock(
                 MoneyText(
                     cents = if (!hasBudget) state.expenseCents else state.availableCents,
                     fontSize = 42,
-                    color = if (over) c.danger else c.ink
+                    color = if (over || shortfall) c.danger else c.ink
                 )
 
                 if (state.pendingFixedCents > 0 && hasBudget) {

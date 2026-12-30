@@ -89,7 +89,8 @@ fun CategoriesScreen(
     var justSaved by remember { mutableStateOf<String?>(null) }
 
     val list = if (kind == TxKind.EXPENSE) state.expenseCategories else state.incomeCategories
-    val totalRecords = state.usage.values.sumOf { it.count }
+    // 用量看「最近一个账期」，不是历来的总数
+    val totalRecords = state.cycleUsage.values.sumOf { it.count }
 
     LazyColumn(
         contentPadding = PaddingValues(start = Space.md, end = Space.md, top = 0.dp, bottom = 44.dp),
@@ -100,7 +101,7 @@ fun CategoriesScreen(
             CraftTopBar(
                 title = "分类",
                 onBack = onBack,
-                subtitle = "${list.size} 个 · 共 $totalRecords 笔",
+                subtitle = "${list.size} 个 · 本周期共 $totalRecords 笔",
                 modifier = Modifier.padding(horizontal = 0.dp),
                 trailing = {
                     GhostPill(
@@ -160,14 +161,14 @@ fun CategoriesScreen(
             } else {
                 SheetCard(corner = 22.dp, tight = 6.dp, padding = 6.dp) {
                     list.forEachIndexed { index, category ->
-                        val usage = state.usage[category.id]
+                        val usage = state.cycleUsage[category.id]
                         CategoryRow(
                             category = category,
                             usageText = buildString {
                                 if (usage == null || usage.count == 0) {
-                                    append("还没用过")
+                                    append("本周期还没用过")
                                 } else {
-                                    append("${usage.count} 笔 · ${Money.pretty(usage.totalCents)}")
+                                    append("本周期 ${usage.count} 笔 · ${Money.pretty(usage.totalCents)}")
                                 }
                             },
                             onEdit = {
